@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-switch-connection-mode"
+description = "Enables the switch_connection_mode command without any pre-configured scope."
+commands.allow = ["switch_connection_mode"]
+
+[[permission]]
+identifier = "deny-switch-connection-mode"
+description = "Denies the switch_connection_mode command without any pre-configured scope."
+commands.deny = ["switch_connection_mode"]

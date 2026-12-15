@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-focus-chrome-omnibox"
+description = "Enables the focus_chrome_omnibox command without any pre-configured scope."
+commands.allow = ["focus_chrome_omnibox"]
+
+[[permission]]
+identifier = "deny-focus-chrome-omnibox"
+description = "Denies the focus_chrome_omnibox command without any pre-configured scope."
+commands.deny = ["focus_chrome_omnibox"]

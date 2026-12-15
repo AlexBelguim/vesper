@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tp-open-save"
+description = "Enables the tp_open_save command without any pre-configured scope."
+commands.allow = ["tp_open_save"]
+
+[[permission]]
+identifier = "deny-tp-open-save"
+description = "Denies the tp_open_save command without any pre-configured scope."
+commands.deny = ["tp_open_save"]

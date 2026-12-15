@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-split-equalize"
+description = "Enables the split_equalize command without any pre-configured scope."
+commands.allow = ["split_equalize"]
+
+[[permission]]
+identifier = "deny-split-equalize"
+description = "Denies the split_equalize command without any pre-configured scope."
+commands.deny = ["split_equalize"]

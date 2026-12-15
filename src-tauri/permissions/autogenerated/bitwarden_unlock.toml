@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-unlock"
+description = "Enables the bitwarden_unlock command without any pre-configured scope."
+commands.allow = ["bitwarden_unlock"]
+
+[[permission]]
+identifier = "deny-bitwarden-unlock"
+description = "Denies the bitwarden_unlock command without any pre-configured scope."
+commands.deny = ["bitwarden_unlock"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tp-feed-msg"
+description = "Enables the tp_feed_msg command without any pre-configured scope."
+commands.allow = ["tp_feed_msg"]
+
+[[permission]]
+identifier = "deny-tp-feed-msg"
+description = "Denies the tp_feed_msg command without any pre-configured scope."
+commands.deny = ["tp_feed_msg"]

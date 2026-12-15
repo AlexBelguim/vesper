@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Workflow Preview</title>
+  <link rel="stylesheet" href="shared.css" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #131722;
+      color: var(--text);
+      user-select: none;
+    }
+    #popoverRoot {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-top: 3px solid var(--wf-color, #38bdf8);
+      border-radius: 10px;
+      background: #131722;
+      overflow: hidden;
+    }
+    .pop-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 8px 10px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      background: #171c29;
+      flex-shrink: 0;
+    }
+    .pop-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--wf-color, #38bdf8);
+      flex-shrink: 0;
+    }
+    .pop-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pop-count {
+      font-size: 10.5px;
+      color: var(--text-muted);
+      flex-shrink: 0;
+    }
+    .pop-enter {
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      background: rgba(56, 189, 248, 0.16);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .pop-enter:hover {
+      background: rgba(56, 189, 248, 0.28);
+    }
+    .pop-list {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 4px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .pop-row {
+      height: 32px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 0 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.1s ease;
+      flex-shrink: 0;
+    }
+    .pop-row:hover {
+      background: rgba(255, 255, 255, 0.08);
+    }
+    .pop-row.active {
+      background: rgba(255, 107, 53, 0.18);
+      border: 1px solid rgba(255, 107, 53, 0.35);
+    }
+    .pv-wrap {
+      height: 92px;
+      margin: 0 0 8px 0;
+      padding: 4px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      display: flex;
+    }
+    .pv-split { display: flex; gap: 3px; min-width: 0; min-height: 0; flex: 1 1 0; }
+    .pv-h { flex-direction: row; }
+    .pv-v { flex-direction: column; }
+    .pv-cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      min-width: 0;
+      min-height: 0;
+      flex: 1 1 0;
+      /* No padding or border here: they would make single panes wider than
+         nested ones and skew the picture. */
+      padding: 0;
+      border-radius: 5px;
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--wf-color, #38bdf8) 60%, transparent);
+      background: color-mix(in srgb, var(--wf-color, #38bdf8) 14%, transparent);
+      font-size: 10.5px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .pv-cell.locked { box-shadow: inset 0 0 0 2px #fbbf24; }
+    .pv-cell.active { background: color-mix(in srgb, var(--wf-color, #38bdf8) 38%, transparent); }
+    .pv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px; min-width: 0; }
+    .pv-cell .pop-fav { margin-left: 4px; flex-shrink: 1; min-width: 0; }
+    .pv-split { gap: 0; }
+    .pv-cell { margin: 1px; }
+    .pop-row.in-view { box-shadow: inset 2px 0 0 var(--wf-color, #38bdf8); }
+    .pop-row.sleeping {
+      opacity: 0.7;
+    }
+    .pop-row.pulling {
+      background: rgba(56, 189, 248, 0.22);
+    }
+    .pop-fav {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+    .pop-fav-fallback {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: rgba(255, 255, 255, 0.12);
+      color: var(--text-muted);
+      font-size: 9px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .pop-row-title {
+      flex: 1;
+      min-width: 0;
+      font-size: 11.5px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .pop-sleep {
+      font-size: 10px;
+      color: #7dd3fc;
+      flex-shrink: 0;
+    }
+    .pop-pull {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+    }
+    .pop-pull:hover {
+      background: rgba(56, 189, 248, 0.22);
+      color: #e0f2fe;
+    }
+    .pop-acts { display: none; align-items: center; gap: 1px; flex-shrink: 0; }
+    .pop-row:hover .pop-acts { display: inline-flex; }
+    .pop-row:hover .pop-sleep { display: none; }
+    .pop-pull.on { color: #34d399; }
+    .pop-pull.danger:hover { background: rgba(248, 113, 113, 0.25); color: #fecaca; }
+    .pop-foot { color: var(--text-muted); border-top: 1px solid rgba(255, 255, 255, 0.08); border-radius: 0 0 6px 6px; margin-top: 4px; }
+    .pop-pull-banner {
+      padding: 4px 10px;
+      background: rgba(56, 189, 248, 0.22);
+      border-top: 1px solid rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+      font-size: 11px;
+      font-weight: 600;
+      text-align: center;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+  <div id="popoverRoot">
+    <div class="pop-head">
+      <span class="pop-dot"></span>
+      <span id="popTitle" class="pop-title">Workflow</span>
+      <span id="popCount" class="pop-count">0</span>
+      <button id="popEnter" class="pop-enter" type="button" title="Switch tabbar to this workflow">Enter →</button>
+    </div>
+    <div id="popList" class="pop-list"></div>
+    <div id="popPullBanner" class="pop-pull-banner hidden">↗ Release to pull tab to normal bar</div>
+  </div>
+  <script src="workflow-popover.js"></script>
+</body>
+</html>

@@ -1,0 +1,24 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "all-web-tabs",
+  "description": "Allow web tabs to notify Vesper when a link was middle-clicked or Ctrl-clicked so it opens in the background",
+  "windows": ["main", "detached_*"],
+  "webviews": ["tab_*", "detached_tab_*"],
+  "local": false,
+  "remote": {
+    "urls": [
+      "http://*/*",
+      "https://*/*"
+    ]
+  },
+  "permissions": [
+    "allow-mark-background-open",
+    "allow-pane-in-view",
+    "allow-pane-split-off",
+    "allow-pane-menu",
+    "allow-pane-stack-menu",
+    "allow-pane-select",
+    "allow-mark-stack-open",
+    "allow-open-history"
+  ]
+}

@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vesper drop options</title>
+  <style>
+    html, body {
+      margin: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: transparent;
+      font-family: 'Segoe UI', Arial, sans-serif;
+      user-select: none;
+    }
+    #veil {
+      position: fixed;
+      inset: 0;
+      background: rgba(8, 10, 16, 0.42);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding-top: 26px;
+      gap: 12px;
+    }
+    #hint {
+      color: #cbd5e1;
+      font-size: 12.5px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.7);
+    }
+    #cards {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 12px;
+      max-width: 92%;
+    }
+    .card {
+      width: 168px;
+      min-height: 84px;
+      box-sizing: border-box;
+      padding: 12px 14px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.2);
+      border-top: 3px solid var(--c, #38bdf8);
+      background: rgba(19, 23, 34, 0.94);
+      color: #eef1f7;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      transition: transform 0.08s ease, background 0.08s ease, border-color 0.08s ease;
+    }
+    .card .name {
+      font-size: 14px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .card .sub {
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #98a2b3;
+    }
+    .card.hot {
+      transform: scale(1.06);
+      background: rgba(30, 41, 59, 0.98);
+      border-color: var(--c, #38bdf8);
+    }
+    .card.hot .sub {
+      color: #e2e8f0;
+    }
+    #cards { position: relative; z-index: 3; }
+    #hint { position: relative; z-index: 3; }
+    .zone {
+      position: fixed;
+      z-index: 1;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      border-radius: 8px;
+    }
+    #preview {
+      position: fixed;
+      display: none;
+      z-index: 2;
+      background: rgba(125, 211, 252, 0.26);
+      border: 2px solid rgba(125, 211, 252, 0.95);
+      border-radius: 8px;
+      transition: left 0.09s ease, top 0.09s ease, width 0.09s ease, height 0.09s ease;
+    }
+    #ghost {
+      position: fixed;
+      left: 0;
+      top: 0;
+      z-index: 9;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      max-width: 240px;
+      height: 28px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background: #232b3d;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.6);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    #ghost img { width: 15px; height: 15px; border-radius: 3px; }
+    #ghost, #preview, .zone { pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="veil">
+    <div id="hint">Drop the tab on an option</div>
+    <div id="cards"></div>
+  </div>
+  <div id="zones"></div>
+  <div id="preview"></div>
+  <div id="ghost"><img id="ghostIcon" alt="" /><span id="ghostTitle"></span></div>
+  <script>
+    (function () {
+      const { listen, emit } = window.__TAURI__.event;
+      let origin = { x: 0, y: 0 };
+      let current = null;
+      let panes = [];
+      const SIDES = ['left', 'right', 'top', 'bottom'];
+      const EDGE = 0.5;
+      // Rectangle of one side of a pane: `part` of its width or height.
+      const sideRect = (r, side, part) => {
+        const w = r.w * part;
+        const h = r.h * part;
+        if (side === 'left') return { x: r.x, y: r.y, w, h: r.h };
+        if (side === 'right') return { x: r.x + r.w - w, y: r.y, w, h: r.h };
+        if (side === 'top') return { x: r.x, y: r.y, w: r.w, h };
+        return { x: r.x, y: r.y + r.h - h, w: r.w, h };
+      };
+      const place = (node, r, inset) => {
+        node.style.left = `${r.x - origin.x + inset}px`;
+        node.style.top = `${r.y - origin.y + inset}px`;
+        node.style.width = `${Math.max(0, r.w - inset * 2)}px`;
+        node.style.height = `${Math.max(0, r.h - inset * 2)}px`;
+      };
+      // Which pane edge the mouse is nearest to, Windows-snap style.
+      const zoneAt = (x, y) => {
+        for (const p of panes) {
+          const r = p.rect;
+          if (x < r.x || x > r.x + r.w || y < r.y || y > r.y + r.h) continue;
+          if (p.tabId.indexOf('slot-') === 0) return `zone:${p.tabId}:fill`;
+          const dx = (x - r.x) / r.w;
+          const dy = (y - r.y) / r.h;
+          const d = { left: dx, right: 1 - dx, top: dy, bottom: 1 - dy };
+          const side = SIDES.reduce((a, b) => (d[b] < d[a] ? b : a));
+          return d[side] <= EDGE ? `zone:${p.tabId}:${side}` : null;
+        }
+        return null;
+      };
+
+      const setHot = (id) => {
+        if (id === current) return;
+        current = id;
+        document.querySelectorAll('[data-id]').forEach((c) => c.classList.toggle('hot', c.dataset.id === id));
+        const pv = document.getElementById('preview');
+        const parts = id && id.indexOf('zone:') === 0 ? id.split(':') : null;
+        const pane = parts ? panes.find((p) => p.tabId === parts[1]) : null;
+        if (pane) {
+          // The half of that pane the tab will take.
+          place(pv, parts[2] === 'fill' ? pane.rect : sideRect(pane.rect, parts[2], 0.5), 3);
+          pv.style.display = 'block';
+        } else {
+          pv.style.display = 'none';
+        }
+        emit('drag-overlay:target', { id });
+      };
+
+      listen('drag-overlay:data', (evt) => {
+        const data = evt.payload || {};
+        origin = { x: data.originX || 0, y: data.originY || 0 };
+        current = null;
+        const payload = data.options || {};
+        const list = Array.isArray(payload) ? payload : payload.cards || [];
+        document.getElementById('preview').style.display = 'none';
+        const zones = document.getElementById('zones');
+        zones.innerHTML = '';
+        panes = payload.zones ? data.panes || [] : [];
+        // Outline each pane; the half under the mouse lights up as you move.
+        for (const p of panes) {
+          const node = document.createElement('div');
+          node.className = 'zone';
+          place(node, p.rect, 2);
+          zones.appendChild(node);
+        }
+        document.getElementById('hint').textContent = panes.length
+          ? 'Drop on an option, or on a side of the page to split it there'
+          : 'Drop the tab on an option';
+        const ghost = document.getElementById('ghost');
+        ghost.style.display = 'none';
+        if (payload.ghost) {
+          document.getElementById('ghostTitle').textContent = payload.ghost.title || '';
+          const icon = document.getElementById('ghostIcon');
+          icon.style.display = payload.ghost.favicon ? '' : 'none';
+          if (payload.ghost.favicon) icon.src = payload.ghost.favicon;
+          ghost.dataset.on = '1';
+        } else {
+          ghost.dataset.on = '';
+        }
+        const cards = document.getElementById('cards');
+        cards.innerHTML = '';
+        for (const opt of list) {
+          const card = document.createElement('div');
+          card.className = 'card';
+          card.dataset.id = opt.id;
+          if (opt.color) card.style.setProperty('--c', opt.color);
+          const name = document.createElement('div');
+          name.className = 'name';
+          name.textContent = opt.label || '';
+          const sub = document.createElement('div');
+          sub.className = 'sub';
+          sub.textContent = opt.sub || '';
+          card.appendChild(name);
+          card.appendChild(sub);
+          cards.appendChild(card);
+        }
+      });
+
+      // The tab bar owns the mouse during a drag and reports where it is.
+      listen('drag-overlay:move', (evt) => {
+        const p = evt.payload;
+        const ghost = document.getElementById('ghost');
+        if (!p || p.x == null) {
+          ghost.style.display = 'none';
+          setHot(null);
+          return;
+        }
+        if (ghost.dataset.on) {
+          ghost.style.display = 'flex';
+          ghost.style.transform = `translate(${p.x - origin.x + 12}px, ${p.y - origin.y + 10}px)`;
+        }
+        const node = document.elementFromPoint(p.x - origin.x, p.y - origin.y);
+        const card = node && node.closest ? node.closest('.card') : null;
+        setHot(card ? card.dataset.id : zoneAt(p.x, p.y));
+      });
+    })();
+  </script>
+</body>
+</html>

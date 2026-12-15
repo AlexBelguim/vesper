@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tabpaladin-update-workflow"
+description = "Enables the tabpaladin_update_workflow command without any pre-configured scope."
+commands.allow = ["tabpaladin_update_workflow"]
+
+[[permission]]
+identifier = "deny-tabpaladin-update-workflow"
+description = "Denies the tabpaladin_update_workflow command without any pre-configured scope."
+commands.deny = ["tabpaladin_update_workflow"]

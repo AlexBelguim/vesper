@@ -1,0 +1,14 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+dist/
+src-tauri/target-public/
+# copied in by tools/sync-media-tools.mjs for the public installer
+src-tauri/tools/
+src-tauri/licenses/
+# the mpv library (over 100 MB): fetched with npm run setup-lib
+src-tauri/lib/
+# the author's own edition: addresses and permissions for his own servers
+src-tauri/src/personal.rs
+src-tauri/tauri.personal.conf.json
+src-tauri/capabilities/trusted-home.json

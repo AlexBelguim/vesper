@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-get-totp"
+description = "Enables the bitwarden_get_totp command without any pre-configured scope."
+commands.allow = ["bitwarden_get_totp"]
+
+[[permission]]
+identifier = "deny-bitwarden-get-totp"
+description = "Denies the bitwarden_get_totp command without any pre-configured scope."
+commands.deny = ["bitwarden_get_totp"]

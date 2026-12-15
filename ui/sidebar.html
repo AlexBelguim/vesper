@@ -1,0 +1,387 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vesper Sidebar</title>
+  <link rel="icon" href="vesper-icon.png" />
+  <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="sidebar.css" />
+</head>
+<body>
+  <div id="sidebarRoot">
+    <nav id="rail">
+      <button class="rail-btn hidden" data-panel="tabpaladin" title="TabPaladin (Left-click: Split Panel · Right-click: Full Tab)" data-icon="bookmarks"></button>
+      <button class="rail-btn hidden" data-panel="apps" title="Home Apps" data-icon="home"></button>
+      <button class="rail-btn" data-panel="bitwarden" title="Bitwarden Vault & Autofill" data-icon="vault"></button>
+      <button class="rail-btn" data-panel="media" title="Media Sniffer & Downloads" data-icon="media"></button>
+      <button class="rail-btn" data-panel="shield" title="Adblock & Popup Blocker" data-icon="shield"></button>
+      <button class="rail-btn" data-panel="settings" title="Settings & MV3 Extensions" data-icon="settings"></button>
+      <div class="rail-spacer"></div>
+      <button id="btnCollapseSidebar" class="rail-btn" title="Close Sidebar">✕</button>
+    </nav>
+
+    <main id="panelArea">
+      <!-- Panel: TabPaladin -->
+      <section id="panel-tabpaladin" class="panel hidden">
+        <header class="panel-head">
+          <h2>TabPaladin Workflows</h2>
+          <div class="head-actions">
+            <button id="tpSyncBtn" class="btn btn-sm">Sync</button>
+            <button id="tpOpenWebBtn" class="btn btn-sm">Web UI</button>
+          </div>
+        </header>
+
+        <div id="tpAuthBox" class="card">
+          <div class="card-title">Connect TabPaladin</div>
+          <p class="muted" id="tpServerLabel"></p>
+          <input id="tpUserInput" class="input" placeholder="Username (if local login enabled)" />
+          <input id="tpPassInput" type="password" class="input" placeholder="Password" />
+          <div class="row">
+            <button id="tpLoginBtn" class="btn btn-primary btn-sm">Sign In</button>
+          </div>
+          <div class="divider">or paste Bearer session token (for Home SSO)</div>
+          <div class="row">
+            <input id="tpTokenInput" type="password" class="input" placeholder="TabPaladin token…" />
+            <button id="tpTokenSaveBtn" class="btn btn-cyan btn-sm">Connect</button>
+          </div>
+          <p class="err hidden" id="tpAuthErr"></p>
+        </div>
+
+        <div id="tpConnectedBox" class="hidden">
+          <div class="card compact">
+            <div class="row between">
+              <div>
+                <strong id="tpUserLabel">Connected</strong>
+                <div class="muted small" id="tpSyncMeta"></div>
+              </div>
+              <button id="tpDisconnectBtn" class="btn btn-sm">Disconnect</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="row between">
+            <div class="card-title">Open Tab Groups</div>
+            <button id="tpSaveAllBtn" class="btn btn-primary btn-sm">+ Save Open Tabs</button>
+          </div>
+          <div id="tpOpenGroupsList" class="stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Saved Workflows (Open Favicon-Only · 0 MB RAM)</div>
+          <div id="tpWorkflowsList" class="stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Bookmarks Search</div>
+          <input id="tpBookmarkSearch" class="input" placeholder="Search TabPaladin bookmarks…" />
+          <div id="tpBookmarksList" class="stack" style="margin-top:8px;"></div>
+        </div>
+      </section>
+
+      <!-- Panel: Home Apps -->
+      <section id="panel-apps" class="panel hidden">
+        <header class="panel-head">
+          <h2>Home Apps</h2>
+          <button id="appsModeBtn" class="btn btn-sm">LAN</button>
+        </header>
+        <div class="card compact">
+          <div class="row between">
+            <span class="muted">Tab Memory</span>
+            <strong id="appsRamText" style="color:#7dd3fc;"></strong>
+          </div>
+        </div>
+        <div id="appsGrid" class="app-list"></div>
+      </section>
+
+      <!-- Panel: Bitwarden -->
+      <section id="panel-bitwarden" class="panel">
+        <header class="panel-head">
+          <h2>Bitwarden Vault</h2>
+          <div class="head-actions">
+            <button id="bwSyncBtn" class="btn btn-sm hidden">Sync</button>
+            <button id="bwLockBtn" class="btn btn-sm hidden">Lock</button>
+          </div>
+        </header>
+
+        <div id="bwLoginBox" class="card">
+          <div class="card-title">Sign In to Bitwarden / Vaultwarden</div>
+          <input id="bwServerInput" class="input" placeholder="https://vault.bitwarden.com" />
+          <input id="bwEmailInput" class="input" placeholder="Email address" />
+          <input id="bwPassInput" type="password" class="input" placeholder="Master Password" />
+          <div id="bw2faWrap" class="hidden stack">
+            <div id="bw2faHint" class="pill" style="color:#fde68a;">2FA Required — enter verification code</div>
+            <input id="bw2faProvider" class="input" value="0" placeholder="Provider (0=App, 1=Email, new_device)" />
+            <input id="bw2faCode" class="input" placeholder="Verification / 2FA code" />
+          </div>
+          <button id="bwLoginBtn" class="btn btn-primary">Unlock & Sync Vault</button>
+          <p class="err hidden" id="bwErr"></p>
+        </div>
+
+        <div id="bwUnlockBox" class="card hidden">
+          <div class="card-title">Vault Locked</div>
+          <p class="muted" id="bwLockedEmail"></p>
+          <input id="bwUnlockPass" type="password" class="input" placeholder="Master Password" />
+          <div class="row">
+            <button id="bwUnlockBtn" class="btn btn-primary">Unlock</button>
+            <button id="bwLogoutBtn" class="btn btn-danger btn-sm">Sign Out</button>
+          </div>
+          <p class="err hidden" id="bwUnlockErr"></p>
+        </div>
+
+        <div id="bwVaultBox" class="hidden stack">
+          <div class="card">
+            <div class="row between">
+              <div class="card-title">Matches for Current Site</div>
+              <span class="muted small" id="bwVaultCount"></span>
+            </div>
+            <div id="bwMatchesList" class="stack"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-title">Search All Logins</div>
+            <input id="bwSearchInput" class="input" placeholder="Search logins…" />
+            <div id="bwSearchList" class="stack" style="margin-top:8px;"></div>
+          </div>
+
+          <div class="card">
+            <div class="row between">
+              <div class="card-title">Password Generator</div>
+              <button id="bwGenBtn" class="btn btn-sm">Generate</button>
+            </div>
+            <div class="row" style="margin-top:6px;">
+              <input id="bwGenOut" class="input" readonly />
+              <button id="bwGenCopy" class="btn btn-cyan btn-sm">Copy</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Panel: Media Sniffer & Downloads -->
+      <section id="panel-media" class="panel hidden">
+        <header class="panel-head">
+          <h2>Media & Downloads</h2>
+          <div class="head-actions">
+            <button id="dlOpenFolderBtn" class="btn btn-sm">Folder</button>
+          </div>
+        </header>
+
+        <div id="ytdlpInstallBanner" class="card compact hidden">
+          <div class="row between">
+            <div>
+              <strong>yt-dlp not installed</strong>
+              <div class="muted small">Needed for YouTube, Shorts, X, and social downloads.</div>
+            </div>
+            <button id="btnInstallYtdlp" class="btn btn-primary btn-sm">Install yt-dlp</button>
+          </div>
+          <p class="err hidden" id="ytdlpInstallErr"></p>
+        </div>
+
+        <div class="card">
+          <div class="row between">
+            <div class="card-title">Detected Streams (Active Tab)</div>
+            <div class="head-actions">
+              <button id="dlScanBtn" class="btn btn-sm">Scan Formats</button>
+              <button id="dlYtdlpBtn" class="btn btn-cyan btn-sm">yt-dlp Page</button>
+            </div>
+          </div>
+          <p class="muted small" id="mediaHint"></p>
+          <p class="err hidden" id="mediaErr"></p>
+          <div id="mediaProbeBox" class="stack hidden"></div>
+          <div id="mediaList" class="stack"></div>
+        </div>
+
+        <div class="card">
+          <div class="row between">
+            <div class="card-title">Downloads Queue</div>
+            <button id="dlClearBtn" class="btn btn-sm">Clear Done</button>
+          </div>
+          <div id="downloadsList" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- Panel: Shield (Adblock + Popups) -->
+      <section id="panel-shield" class="panel hidden">
+        <header class="panel-head">
+          <h2>Adblock & Popup Shield</h2>
+          <button id="abUpdateBtn" class="btn btn-sm">Update Lists</button>
+        </header>
+
+        <div class="card">
+          <div class="row between">
+            <div>
+              <strong>adblock-rust Engine</strong>
+              <div class="muted small" id="abStatsMeta"></div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="abGlobalToggle" />
+              <span>ON</span>
+            </label>
+          </div>
+          <div class="row between" style="margin-top:8px;">
+            <div>
+              <strong>Strict Popup Blocker</strong>
+              <div class="muted small">Blocks pop-unders & ad windows</div>
+            </div>
+            <label class="toggle">
+              <input type="checkbox" id="pbGlobalToggle" />
+              <span>ON</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="card" id="shieldSiteCard">
+          <div class="card-title" id="shieldSiteHost">Current Site</div>
+          <div class="row" style="margin-top:6px;">
+            <button id="shieldToggleAdsBtn" class="btn btn-sm"></button>
+            <button id="shieldTogglePopupsBtn" class="btn btn-sm"></button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">Blocked Popups on This Tab</div>
+          <div id="blockedPopupsList" class="stack"></div>
+        </div>
+      </section>
+
+      <!-- Panel: Settings & Extensions -->
+      <section id="panel-settings" class="panel hidden">
+        <header class="panel-head">
+          <h2>Browser Settings</h2>
+        </header>
+
+        <div class="card stack">
+          <div class="card-title">Memory, Downloads & Privacy</div>
+          <label class="field-lbl">Auto-unload idle background tabs (minutes, 0=off)
+            <input id="cfgIdleMinutes" type="number" min="0" max="240" class="input" />
+          </label>
+          <label class="row"><input type="checkbox" id="cfgAutoPause" /> <span>Pause and mute tabs that are not in view (except ▶ Keep playing tabs)</span></label>
+          <label class="field-lbl">Pause the tab in view when the PC is unused (minutes, 0=off)
+            <input id="cfgIdlePauseMinutes" type="number" min="0" max="1440" class="input" />
+          </label>
+          <label class="field-lbl">Bitwarden Auto-Lock (minutes, 0=never)
+            <input id="cfgBwLockMinutes" type="number" min="0" max="240" class="input" />
+          </label>
+          <label class="field-lbl">Download Folder
+            <input id="cfgDownloadDir" class="input" />
+          </label>
+          <label class="field-lbl">yt-dlp Path (optional, default "yt-dlp")
+            <input id="cfgYtdlpPath" class="input" placeholder="yt-dlp or C:\tools\yt-dlp.exe" />
+          </label>
+          <label class="field-lbl">Search engine
+            <select id="cfgSearchPreset" class="input">
+              <option value="https://duckduckgo.com/?q=%s">DuckDuckGo</option>
+              <option value="https://www.google.com/search?q=%s">Google</option>
+              <option value="https://www.bing.com/search?q=%s">Bing</option>
+              <option value="https://search.brave.com/search?q=%s">Brave Search</option>
+              <option value="https://www.startpage.com/sp/search?query=%s">Startpage</option>
+              <option value="https://www.ecosia.org/search?q=%s">Ecosia</option>
+              <option value="https://kagi.com/search?q=%s">Kagi</option>
+              <option value="">Another one…</option>
+            </select>
+          </label>
+          <label class="field-lbl" id="cfgSearchEngineRow">Its search address, with %s where the words go
+            <input id="cfgSearchEngine" class="input" placeholder="https://example.com/search?q=%s" />
+          </label>
+          <p class="muted small" id="cfgSearchNote">Used for what you type in the address bar.</p>
+          <button id="cfgSaveBtn" class="btn btn-primary">Save Settings</button>
+          <p class="ok hidden" id="cfgSavedMsg">Settings saved.</p>
+        </div>
+
+        <div class="card stack">
+          <div class="card-title">Chrome MV3 Extensions (WebView2)</div>
+          <p class="muted small">Sideload unpacked Chrome MV3 extension folders (must contain manifest.json).</p>
+          <div class="row">
+            <input id="extPathInput" class="input" placeholder="C:\path\to\unpacked-extension" />
+            <button id="extLoadBtn" class="btn btn-cyan btn-sm">Load</button>
+          </div>
+          <p class="err hidden" id="extErr"></p>
+          <div id="extList" class="stack"></div>
+        </div>
+
+        <div class="card stack" id="cfgHomeCard">
+          <div class="card-title">Home Account</div>
+          <div id="cfgHomeAuthBox" class="stack">
+            <p class="muted small">Optional: sign in to show Home Dashboard, LAN/HTTPS mode switch, and Home Apps.</p>
+            <label class="field-lbl">Home Local (LAN) URL
+              <input id="cfgHomeLocal" class="input" placeholder="http://192.168.1.x:4800" />
+            </label>
+            <label class="field-lbl">Home HTTPS URL
+              <input id="cfgHomeHttps" class="input" placeholder="https://home.example.com" />
+            </label>
+            <input id="cfgHomeUser" class="input" placeholder="Home username" />
+            <input id="cfgHomePass" type="password" class="input" placeholder="Home password" />
+            <button id="cfgHomeLoginBtn" class="btn btn-primary">Sign In to Home</button>
+            <p class="err hidden" id="cfgHomeErr"></p>
+          </div>
+          <div id="cfgHomeConnectedBox" class="stack hidden">
+            <div class="row between">
+              <div>
+                <strong id="cfgHomeUserLabel">Signed in</strong>
+                <div class="muted small">Home & Apps enabled</div>
+              </div>
+              <button id="cfgHomeLogoutBtn" class="btn btn-danger btn-sm">Sign Out</button>
+            </div>
+            <label class="field-lbl">Home Local (LAN) URL
+              <input id="cfgHomeLocalConnected" class="input" placeholder="http://192.168.1.x:4800" />
+            </label>
+            <label class="field-lbl">Home HTTPS URL
+              <input id="cfgHomeHttpsConnected" class="input" placeholder="https://home.example.com" />
+            </label>
+            <div class="row">
+              <button id="cfgHomeOpenBtn" class="btn btn-cyan btn-sm">Open Home</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="card stack">
+          <div class="card-title">TabPaladin</div>
+          <label class="row" id="cfgTpBuiltinRow"><input type="checkbox" id="cfgTpBuiltin" /> <span>Keep TabPaladin on this computer (no server)</span></label>
+          <p class="muted small" id="cfgTpBuiltinNote">Bookmarks, notes and workflows are kept by Vesper itself, on this computer only. Nothing is sent anywhere, and other devices cannot see them.</p>
+          <p class="err hidden" id="cfgTpBuiltinErr"></p>
+          <div id="cfgTpAuthBox" class="stack">
+            <p class="muted small">Optional: sign in to show TabPaladin workflows, bookmarks, and lazy tab groups.</p>
+            <label class="field-lbl">TabPaladin Local URL
+              <input id="cfgTpLocal" class="input" placeholder="http://192.168.1.x:18921" />
+            </label>
+            <label class="field-lbl">TabPaladin HTTPS URL
+              <input id="cfgTpHttps" class="input" placeholder="https://bookmarks.example.com" />
+            </label>
+            <button id="cfgTpHomeBtn" class="btn btn-primary hidden">Connect with Home</button>
+            <input id="cfgTpUser" class="input" placeholder="Username" />
+            <input id="cfgTpPass" type="password" class="input" placeholder="Password" />
+            <button id="cfgTpLoginBtn" class="btn btn-primary btn-sm">Sign In</button>
+            <div class="divider">or Bearer session token</div>
+            <div class="row">
+              <input id="cfgTpToken" type="password" class="input" placeholder="TabPaladin token…" />
+              <button id="cfgTpTokenBtn" class="btn btn-cyan btn-sm">Connect</button>
+            </div>
+            <p class="err hidden" id="cfgTpErr"></p>
+          </div>
+          <div id="cfgTpConnectedBox" class="stack hidden">
+            <div class="row between">
+              <div>
+                <strong id="cfgTpUserLabel">Connected</strong>
+                <div class="muted small" id="cfgTpConnectedMeta"></div>
+              </div>
+              <button id="cfgTpLogoutBtn" class="btn btn-danger btn-sm">Sign Out</button>
+            </div>
+            <label class="field-lbl">TabPaladin Local URL
+              <input id="cfgTpLocalConnected" class="input" placeholder="http://192.168.1.x:18921" />
+            </label>
+            <label class="field-lbl">TabPaladin HTTPS URL
+              <input id="cfgTpHttpsConnected" class="input" placeholder="https://bookmarks.example.com" />
+            </label>
+            <label class="row"><input type="checkbox" id="cfgTpAutoClose" /> <span>Auto-sync closed workflow tabs to TabPaladin</span></label>
+            <div class="row">
+              <button id="cfgTpSyncBtn" class="btn btn-sm">Sync Now</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+  <script src="icons.js"></script>
+  <script src="sidebar.js"></script>
+</body>
+</html>

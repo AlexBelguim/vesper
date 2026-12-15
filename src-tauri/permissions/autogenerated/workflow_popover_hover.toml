@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-workflow-popover-hover"
+description = "Enables the workflow_popover_hover command without any pre-configured scope."
+commands.allow = ["workflow_popover_hover"]
+
+[[permission]]
+identifier = "deny-workflow-popover-hover"
+description = "Denies the workflow_popover_hover command without any pre-configured scope."
+commands.deny = ["workflow_popover_hover"]

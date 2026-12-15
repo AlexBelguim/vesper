@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-popup-toggle-global"
+description = "Enables the popup_toggle_global command without any pre-configured scope."
+commands.allow = ["popup_toggle_global"]
+
+[[permission]]
+identifier = "deny-popup-toggle-global"
+description = "Denies the popup_toggle_global command without any pre-configured scope."
+commands.deny = ["popup_toggle_global"]

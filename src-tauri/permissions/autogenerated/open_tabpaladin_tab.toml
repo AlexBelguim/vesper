@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-open-tabpaladin-tab"
+description = "Enables the open_tabpaladin_tab command without any pre-configured scope."
+commands.allow = ["open_tabpaladin_tab"]
+
+[[permission]]
+identifier = "deny-open-tabpaladin-tab"
+description = "Denies the open_tabpaladin_tab command without any pre-configured scope."
+commands.deny = ["open_tabpaladin_tab"]

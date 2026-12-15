@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detached-dock-to-main"
+description = "Enables the detached_dock_to_main command without any pre-configured scope."
+commands.allow = ["detached_dock_to_main"]
+
+[[permission]]
+identifier = "deny-detached-dock-to-main"
+description = "Denies the detached_dock_to_main command without any pre-configured scope."
+commands.deny = ["detached_dock_to_main"]

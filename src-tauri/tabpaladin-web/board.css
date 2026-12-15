@@ -1,0 +1,347 @@
+/* ==========================================================================
+   Board (board.js), 900px and wider: the old extension page's look. One
+   column per section side by side across the window — Open Tabs, the
+   workflows, the bookmark folders — each a card with a header row and a body
+   that scrolls on its own. Folder cards, domain groups and bookmark rows are
+   the old .source-folder-card / .src-domain-group / .src-tab-row
+   (src/sidepanel/sidepanel.css). Workflows reuses these cards (workflows.css).
+   ========================================================================== */
+
+@media (min-width: 900px) {
+  /* The page is the window's height; the columns take what the head leaves. */
+  .desktop-page.page-board {
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: 18px;
+  }
+  .page-board .page-head { flex: none; margin-bottom: 18px; }
+
+  .board-columns {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-bottom: 4px;
+  }
+
+  /* ---------- a card: the old .source-folder-card ---------- */
+  .board-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  /* A column: as tall as its content, up to the window; its body scrolls. */
+  .board-columns > .board-column {
+    flex: 1 0 320px;
+    min-width: 300px;
+    max-width: 720px;
+    max-height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .board-column > .board-heading { flex: none; }
+  .board-column > .board-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  /* Header row: caret, icon, title, counts, then the actions. */
+  .board-heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    padding: 9px 10px 9px 12px;
+  }
+  .board-heading:hover { background-color: rgba(255, 255, 255, 0.03); }
+  /* The title keeps 200px; past that the actions wrap under it. */
+  .desktop-page button.board-toggle {
+    flex: 1 1 200px;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    border: none;
+    background: none;
+    color: var(--text);
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+  }
+  .folder-caret {
+    flex: none;
+    width: 12px;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+  .restore-skipped > .board-heading .folder-caret { opacity: 0.6; }
+  .folder-icon { flex: none; font-size: 1.05rem; line-height: 1; }
+  .folder-title {
+    flex: 0 1 auto;
+    min-width: 0;
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .folder-stats {
+    flex: none;
+    margin-left: auto;
+    color: var(--muted);
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
+  .board-tools {
+    flex: 0 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1px;
+    margin-left: auto;
+  }
+
+  /* Body: the old .source-folder-body, a shade darker than the header. */
+  .board-body {
+    padding: 8px 10px 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.05);
+    background: rgba(0, 0, 0, 0.15);
+    border-bottom-left-radius: var(--radius-md);
+    border-bottom-right-radius: var(--radius-md);
+  }
+  .board-body[hidden] { display: none; }
+
+  /* A folder inside a folder. Its actions show on hover, as the old rows' did. */
+  .board-card.nested {
+    margin: 4px 0;
+    background-color: rgba(255, 255, 255, 0.02);
+    border-color: rgba(255, 255, 255, 0.06);
+    border-left: 2px solid rgba(255, 255, 255, 0.12);
+  }
+  /* One line, the title at full width: the actions show on hover, over the
+     counts at the right end, never under them. */
+  .board-card.nested > .board-heading { position: relative; flex-wrap: nowrap; padding: 5px 8px; }
+  .board-card.nested > .board-heading button.board-toggle { font-size: 0.86rem; }
+  .board-card.nested > .board-heading .board-tools {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    flex-wrap: nowrap;
+    align-items: center;
+    padding: 0 6px 0 28px;
+    border-radius: 0 var(--radius-md) 0 0;
+    background: linear-gradient(to right, rgba(31, 40, 56, 0), #1f2838 24px);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+  .board-card.nested > .board-heading:hover .board-tools,
+  .board-card.nested > .board-heading:focus-within .board-tools { opacity: 1; pointer-events: auto; }
+  .board-card.nested > .board-body { padding: 6px 8px 8px; background: rgba(0, 0, 0, 0.12); }
+
+  /* Kinds of column. */
+  .board-card.open-tabs { border-left: 3px solid var(--primary); }
+  .board-card.open-tabs > .board-heading { background-color: rgba(59, 130, 246, 0.08); }
+  .board-card.is-workflows { border-left: 3px solid #6366f1; }
+  .board-card.is-workflows > .board-heading { background-color: rgba(99, 102, 241, 0.08); }
+  /* The import archive: the server's, read-only — a warm tint and a rule. */
+  .board-card.is-imports > .board-heading {
+    background-color: rgba(249, 115, 22, 0.09);
+    box-shadow: inset 3px 0 0 rgba(249, 115, 22, 0.65);
+  }
+  .board-card .imports-badge { font-size: 0.6rem; }
+
+  /* Something dragged over a folder it can drop into. */
+  .board-card.drop-target {
+    border-color: var(--success);
+    background-color: rgba(16, 185, 129, 0.08);
+    outline: none;
+  }
+
+  /* ---------- domain groups: the old .src-domain-group ---------- */
+  .board-domain { margin-bottom: 6px; }
+  .board-domain-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 28px;
+    padding: 3px 6px 3px 6px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.03);
+    font-size: 0.84rem;
+    font-weight: 600;
+    cursor: grab;
+  }
+  .board-domain-head:active { cursor: grabbing; }
+  .drag-handle {
+    flex: none;
+    color: var(--muted);
+    font-size: 0.8rem;
+    letter-spacing: -2px;
+    line-height: 1;
+    padding: 0 2px;
+    user-select: none;
+  }
+  .domain-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .domain-count { flex: 1; color: var(--muted); font-weight: 400; }
+  .domain-count::before { content: "("; }
+  .domain-count::after { content: ")"; }
+  .domain-tools { display: flex; gap: 1px; opacity: 0; transition: opacity 0.15s; }
+  .board-domain-head:hover .domain-tools,
+  .board-domain-head:focus-within .domain-tools { opacity: 1; }
+
+  /* ---------- rows: the old .src-tab-row ---------- */
+  .board-bookmark,
+  .board-tab {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 28px;
+    padding: 3px 6px 3px 24px;
+    border-radius: 4px;
+    font-size: 0.85rem;
+    cursor: grab;
+  }
+  .board-bookmark:hover,
+  .board-tab:hover { background: rgba(255, 255, 255, 0.04); }
+  .bm-icon {
+    flex: none;
+    width: 16px;
+    height: 16px;
+    border-radius: 3px;
+  }
+  .bm-icon-none { display: inline-block; background: rgba(148, 163, 184, 0.2); }
+  .board-bookmark > a,
+  .board-tab-title {
+    flex: 1;
+    min-width: 0;
+    color: var(--text);
+    text-decoration: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .board-bookmark > a:hover { color: #93c5fd; text-decoration: underline; }
+  .board-bookmark .bm-del { opacity: 0; transform: scale(0.9); transition: opacity 0.15s, transform 0.15s; }
+  .board-bookmark:hover .bm-del,
+  .board-bookmark:focus-within .bm-del { opacity: 1; transform: scale(1); }
+
+  /* "Show N more", lined up with the rows it continues. */
+  .desktop-page button.board-more {
+    display: block;
+    width: 100%;
+    margin-top: 2px;
+    padding: 4px 8px 4px 24px;
+    border: none;
+    background: none;
+    color: var(--primary);
+    font-size: 0.8rem;
+    text-align: left;
+  }
+  .desktop-page button.board-more:hover { text-decoration: underline; }
+
+  .board-empty {
+    margin: 4px 0;
+    padding: 8px;
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-style: italic;
+  }
+
+  /* ---------- Open Tabs' keyword groups: the old violet .tab-group-card ---------- */
+  .board-domain.tab-group {
+    margin: 6px 0;
+    padding-bottom: 4px;
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    border-left: 3px solid var(--accent);
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.02);
+  }
+  .desktop-page button.tab-group-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 7px 10px;
+    border: none;
+    border-radius: 0 7px 0 0;
+    background: rgba(139, 92, 246, 0.1);
+    color: var(--text);
+    font-weight: 600;
+    text-align: left;
+    cursor: grab;
+  }
+  .desktop-page button.tab-group-head:hover { background: rgba(139, 92, 246, 0.16); }
+  .tab-group .board-tab { padding-left: 14px; }
+  .board-domain.tab-site { margin: 4px 6px 2px; }
+  .tab-group .tab-site .board-tab { padding-left: 24px; }
+
+  /* Open tabs already in the tree (board.js): apart and quieter, with where they are. */
+  .board-domain.tab-group.is-saved { border-left-color: var(--success); }
+  .tab-group.is-saved .tab-group-head { background: rgba(16, 185, 129, 0.08); }
+  .tab-group.is-saved .board-tab-title { color: var(--muted); }
+  .board-tab-where {
+    flex: none;
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+}
+
+/* "Already saved": move or copy (board.js), over the page. */
+.saved-ask-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 12vh 16px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.saved-ask-panel {
+  width: 100%;
+  max-width: 520px;
+  padding: 18px 20px;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 12px);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.saved-ask-panel h2 { margin: 0 0 10px; font-size: 1.05rem; }
+.saved-ask-list { margin: 0 0 12px; padding: 0; list-style: none; max-height: 40vh; overflow: auto; }
+.saved-ask-list li { display: flex; gap: 10px; padding: 5px 0; border-top: 1px solid var(--border); font-size: 0.85rem; }
+.saved-ask-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.saved-ask-where,
+.saved-ask-more { color: var(--muted); white-space: nowrap; }
+.saved-ask-hint { margin: 0 0 6px; }
+.saved-ask-note { margin: 0 0 6px; color: var(--muted); font-size: 0.85rem; }
+.saved-ask-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+/* Copy links (board.js): the sites of the open tabs, to tick. */
+.copy-links-row { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; cursor: pointer; }
+.copy-links-row input { margin: 0; flex: none; }
+.copy-links-all { padding: 5px 0; font-weight: 600; font-size: 0.85rem; }
+.copy-links-manual { width: 100%; margin-top: 8px; font: inherit; font-size: 0.8rem; background: var(--bg, transparent); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+.copy-links-manual[hidden] { display: none; }

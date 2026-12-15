@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-group-layout"
+description = "Enables the set_group_layout command without any pre-configured scope."
+commands.allow = ["set_group_layout"]
+
+[[permission]]
+identifier = "deny-set-group-layout"
+description = "Denies the set_group_layout command without any pre-configured scope."
+commands.deny = ["set_group_layout"]

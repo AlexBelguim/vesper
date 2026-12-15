@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-adblock-get-stats"
+description = "Enables the adblock_get_stats command without any pre-configured scope."
+commands.allow = ["adblock_get_stats"]
+
+[[permission]]
+identifier = "deny-adblock-get-stats"
+description = "Denies the adblock_get_stats command without any pre-configured scope."
+commands.deny = ["adblock_get_stats"]

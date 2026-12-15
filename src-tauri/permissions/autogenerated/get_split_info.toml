@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-split-info"
+description = "Enables the get_split_info command without any pre-configured scope."
+commands.allow = ["get_split_info"]
+
+[[permission]]
+identifier = "deny-get-split-info"
+description = "Denies the get_split_info command without any pre-configured scope."
+commands.deny = ["get_split_info"]

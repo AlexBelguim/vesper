@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-drag-restore"
+description = "Enables the drag_restore command without any pre-configured scope."
+commands.allow = ["drag_restore"]
+
+[[permission]]
+identifier = "deny-drag-restore"
+description = "Denies the drag_restore command without any pre-configured scope."
+commands.deny = ["drag_restore"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-copy-field"
+description = "Enables the bitwarden_copy_field command without any pre-configured scope."
+commands.allow = ["bitwarden_copy_field"]
+
+[[permission]]
+identifier = "deny-bitwarden-copy-field"
+description = "Denies the bitwarden_copy_field command without any pre-configured scope."
+commands.deny = ["bitwarden_copy_field"]

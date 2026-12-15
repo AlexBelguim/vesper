@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tabpaladin-open-workflow"
+description = "Enables the tabpaladin_open_workflow command without any pre-configured scope."
+commands.allow = ["tabpaladin_open_workflow"]
+
+[[permission]]
+identifier = "deny-tabpaladin-open-workflow"
+description = "Denies the tabpaladin_open_workflow command without any pre-configured scope."
+commands.deny = ["tabpaladin_open_workflow"]

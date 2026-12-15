@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toggle-tp-panel"
+description = "Enables the toggle_tp_panel command without any pre-configured scope."
+commands.allow = ["toggle_tp_panel"]
+
+[[permission]]
+identifier = "deny-toggle-tp-panel"
+description = "Denies the toggle_tp_panel command without any pre-configured scope."
+commands.deny = ["toggle_tp_panel"]

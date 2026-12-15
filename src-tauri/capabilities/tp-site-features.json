@@ -1,0 +1,25 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "tp-site-features",
+  "description": "Allow TabPaladin native Save button, Shorts playlists, and X/Instagram feeds inside browser tabs",
+  "windows": ["main"],
+  "webviews": ["tab_*"],
+  "local": false,
+  "remote": {
+    "urls": [
+      "https://*.youtube.com/*",
+      "https://youtube.com/*",
+      "https://x.com/*",
+      "https://twitter.com/*",
+      "https://mobile.x.com/*",
+      "https://www.instagram.com/*",
+      "https://instagram.com/*"
+    ]
+  },
+  "permissions": [
+    "core:default",
+    "allow-tp-open-save",
+    "allow-tp-youtube-playlist-msg",
+    "allow-tp-feed-msg"
+  ]
+}

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-sync"
+description = "Enables the bitwarden_sync command without any pre-configured scope."
+commands.allow = ["bitwarden_sync"]
+
+[[permission]]
+identifier = "deny-bitwarden-sync"
+description = "Denies the bitwarden_sync command without any pre-configured scope."
+commands.deny = ["bitwarden_sync"]

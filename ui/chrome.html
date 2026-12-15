@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vesper</title>
+  <link rel="icon" href="vesper-icon.png" />
+  <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="chrome.css" />
+</head>
+<body>
+  <div id="chromeRoot">
+    <!-- Row 1: Opera-style integrated frameless tab strip & window controls -->
+    <div id="tabRow">
+      <button id="btnBrand" class="brand-btn" title="Vesper — Toggle Sidebar">
+        <img src="vesper-icon.png" alt="V" />
+      </button>
+      <div id="tabFixed"></div>
+      <button id="btnTabScrollLeft" class="scroll-btn hidden" type="button" title="Scroll tabs left">‹</button>
+      <div id="tabStrip"></div>
+      <button id="btnTabScrollRight" class="scroll-btn hidden" type="button" title="Scroll tabs right">›</button>
+      <button id="btnNewTab" class="icon-btn" title="New Tab (Ctrl+T)">+</button>
+      <div id="tabDragSpacer" class="tab-drag-spacer" title="Drag window · Double-click to maximize"></div>
+      <div id="tearOffHint" class="tear-off-hint hidden">↗ Drop outside bar to open in new window</div>
+      <div id="tabStripActions">
+        <button id="btnReopenTab" class="icon-btn" title="Reopen Closed Tab (Ctrl+Shift+T)">↺</button>
+        <div id="ramBadge" class="ram-pill" title="Sleeping tabs use 0 MB WebView RAM">☾ 0</div>
+      </div>
+      <div class="win-controls">
+        <button id="btnWinMin" class="win-btn" title="Minimize">─</button>
+        <button id="btnWinMax" class="win-btn" title="Maximize / Restore">▢</button>
+        <button id="btnWinClose" class="win-btn close" title="Close">✕</button>
+      </div>
+    </div>
+
+    <!-- Row 2: Navigation, Omnibox, Mode Switch, Feature Badges -->
+    <div id="navRow">
+      <div class="nav-left">
+        <button id="btnSidebar" class="nav-btn" title="Toggle Sidebar (Bitwarden, Media, Shield, Settings)" data-icon="menu"></button>
+        <button id="btnBack" class="nav-btn" title="Back (Alt+Left)">←</button>
+        <button id="btnForward" class="nav-btn" title="Forward (Alt+Right)">→</button>
+        <button id="btnReload" class="nav-btn" title="Reload">↻</button>
+        <button id="btnHome" class="nav-btn hidden" title="Home">⌂</button>
+        <button id="btnMode" class="mode-pill hidden" title="Switch Home & Apps between LAN and HTTPS (Ctrl+Shift+L)">
+          <span class="mode-dot"></span>
+          <span id="modeLabel">LAN</span>
+        </button>
+      </div>
+
+      <form id="omniboxForm" class="omnibox-wrap">
+        <span id="omniboxScheme" class="omnibox-icon" title="Connection security">●</span>
+        <input id="omniboxInput" type="text" spellcheck="false" autocomplete="off" placeholder="Search or enter URL (Ctrl+L)…" />
+        <button id="btnBookmarkCurrent" type="button" class="omnibox-action hidden" title="Save current tab to TabPaladin Bookmarks">★</button>
+      </form>
+
+      <div class="nav-right">
+        <button id="btnHistory" class="tool-btn" title="History (Ctrl+H)">🕘</button>
+        <button id="btnSplitBorders" class="tool-btn hidden" title="Split view: thick borders or hairlines">▥</button>
+        <button id="btnShield" class="tool-btn" title="Adblock (adblock-rust) & Popup Blocker">
+          <span data-icon="shield"></span>
+          <span id="badgeShield" class="badge hidden">0</span>
+        </button>
+        <button id="btnMedia" class="tool-btn" title="Detected Media Sniffer & Downloader (Video DownloadHelper)">
+          <span data-icon="media"></span>
+          <span id="badgeMedia" class="badge badge-accent hidden">0</span>
+        </button>
+        <button id="btnBitwarden" class="tool-btn" title="Bitwarden Vault & 1-Click Autofill">
+          <span data-icon="vault"></span>
+          <span id="badgeBw" class="badge badge-cyan hidden">0</span>
+        </button>
+        <button id="btnTabPaladin" class="tool-btn hidden" title="TabPaladin (Left-click: Split Panel · Right-click: Full Tab)">
+          <span data-icon="bookmarks"></span>
+          <span id="badgeTp" class="badge badge-amber hidden">●</span>
+        </button>
+        <button id="btnDownloads" class="tool-btn" title="Downloads & yt-dlp">
+          <span data-icon="download"></span>
+          <span id="badgeDl" class="badge badge-green hidden">0</span>
+        </button>
+        <button id="btnSettings" class="tool-btn" title="Browser Settings & Chrome MV3 Extensions" data-icon="settings"></button>
+      </div>
+
+      <!-- Inline horizontal context action overlay inside Row 2 (avoids height clipping) -->
+      <div id="contextOverlay" class="context-overlay hidden">
+        <span id="contextLabel" class="ctx-label"></span>
+        <div id="contextActions" class="ctx-actions"></div>
+        <button id="contextDismiss" class="icon-btn">✕</button>
+      </div>
+    </div>
+  </div>
+  <script src="icons.js"></script>
+  <script src="chrome.js"></script>
+</body>
+</html>

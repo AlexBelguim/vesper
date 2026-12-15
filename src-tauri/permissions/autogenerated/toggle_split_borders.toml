@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toggle-split-borders"
+description = "Enables the toggle_split_borders command without any pre-configured scope."
+commands.allow = ["toggle_split_borders"]
+
+[[permission]]
+identifier = "deny-toggle-split-borders"
+description = "Denies the toggle_split_borders command without any pre-configured scope."
+commands.deny = ["toggle_split_borders"]

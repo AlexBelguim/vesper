@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-stop-and-save-download"
+description = "Enables the stop_and_save_download command without any pre-configured scope."
+commands.allow = ["stop_and_save_download"]
+
+[[permission]]
+identifier = "deny-stop-and-save-download"
+description = "Denies the stop_and_save_download command without any pre-configured scope."
+commands.deny = ["stop_and_save_download"]

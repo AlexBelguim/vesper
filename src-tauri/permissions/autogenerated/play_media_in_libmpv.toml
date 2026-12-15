@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-play-media-in-libmpv"
+description = "Enables the play_media_in_libmpv command without any pre-configured scope."
+commands.allow = ["play_media_in_libmpv"]
+
+[[permission]]
+identifier = "deny-play-media-in-libmpv"
+description = "Denies the play_media_in_libmpv command without any pre-configured scope."
+commands.deny = ["play_media_in_libmpv"]

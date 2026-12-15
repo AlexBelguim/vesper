@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-split-drop"
+description = "Enables the split_drop command without any pre-configured scope."
+commands.allow = ["split_drop"]
+
+[[permission]]
+identifier = "deny-split-drop"
+description = "Denies the split_drop command without any pre-configured scope."
+commands.deny = ["split_drop"]

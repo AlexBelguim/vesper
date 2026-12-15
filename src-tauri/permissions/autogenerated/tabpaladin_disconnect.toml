@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tabpaladin-disconnect"
+description = "Enables the tabpaladin_disconnect command without any pre-configured scope."
+commands.allow = ["tabpaladin_disconnect"]
+
+[[permission]]
+identifier = "deny-tabpaladin-disconnect"
+description = "Denies the tabpaladin_disconnect command without any pre-configured scope."
+commands.deny = ["tabpaladin_disconnect"]

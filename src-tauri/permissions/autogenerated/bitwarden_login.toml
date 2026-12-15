@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-login"
+description = "Enables the bitwarden_login command without any pre-configured scope."
+commands.allow = ["bitwarden_login"]
+
+[[permission]]
+identifier = "deny-bitwarden-login"
+description = "Denies the bitwarden_login command without any pre-configured scope."
+commands.deny = ["bitwarden_login"]

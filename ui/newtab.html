@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>New Tab — Vesper</title>
+  <link rel="icon" href="vesper-icon.png" />
+  <link rel="stylesheet" href="shared.css" />
+  <link rel="stylesheet" href="newtab.css" />
+</head>
+<body>
+  <div class="page">
+    <header class="hero">
+      <div class="hero-top">
+        <div class="brand">
+          <div class="brand-mark"><img src="vesper-icon.png" alt="Vesper" class="brand-logo" /></div>
+          <div>
+            <h1>Vesper</h1>
+            <p class="muted">Native libmpv playback · Ad &amp; popup shield · Bitwarden · Media downloader</p>
+          </div>
+        </div>
+        <div class="hero-pills">
+          <span class="pill" id="statRam">☾ 0 sleeping</span>
+          <span class="pill" id="statShield">🛡 0 blocked</span>
+          <button id="ntModeBtn" class="btn btn-sm hidden">LAN</button>
+        </div>
+      </div>
+
+      <form id="ntSearchForm" class="search-bar">
+        <input id="ntSearchInput" type="text" autofocus placeholder="Search the web or type a URL…" />
+        <button type="submit" class="btn btn-primary">Go</button>
+      </form>
+    </header>
+
+    <section class="section hidden" id="ntHomeSection">
+      <div class="section-head">
+        <h2>Home Apps</h2>
+        <button id="ntOpenFullHome" class="btn btn-sm">Open Home Dashboard →</button>
+      </div>
+      <div id="ntAppsGrid" class="apps-grid"></div>
+    </section>
+
+    <section class="section hidden" id="ntTpSection">
+      <div class="section-head">
+        <h2>TabPaladin Workflows <span class="muted small">(Open favicon-only · 0 MB RAM)</span></h2>
+        <div style="display:flex;gap:6px;">
+          <button id="ntTpSync" class="btn btn-sm">Sync</button>
+          <button id="ntTpSidebar" class="btn btn-cyan btn-sm">Open Sidebar</button>
+        </div>
+      </div>
+      <div id="ntWorkflowsGrid" class="wf-grid"></div>
+    </section>
+
+    <section class="section" id="ntClosedSection">
+      <div class="section-head">
+        <h2>Recently Closed</h2>
+      </div>
+      <div id="ntClosedList" class="closed-list"></div>
+    </section>
+  </div>
+  <script src="newtab.js"></script>
+</body>
+</html>

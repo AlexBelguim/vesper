@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-bitwarden-list-matches"
+description = "Enables the bitwarden_list_matches command without any pre-configured scope."
+commands.allow = ["bitwarden_list_matches"]
+
+[[permission]]
+identifier = "deny-bitwarden-list-matches"
+description = "Denies the bitwarden_list_matches command without any pre-configured scope."
+commands.deny = ["bitwarden_list_matches"]

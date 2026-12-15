@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-toggle-group-collapse"
+description = "Enables the toggle_group_collapse command without any pre-configured scope."
+commands.allow = ["toggle_group_collapse"]
+
+[[permission]]
+identifier = "deny-toggle-group-collapse"
+description = "Denies the toggle_group_collapse command without any pre-configured scope."
+commands.deny = ["toggle_group_collapse"]

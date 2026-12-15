@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-popup-open-blocked"
+description = "Enables the popup_open_blocked command without any pre-configured scope."
+commands.allow = ["popup_open_blocked"]
+
+[[permission]]
+identifier = "deny-popup-open-blocked"
+description = "Denies the popup_open_blocked command without any pre-configured scope."
+commands.deny = ["popup_open_blocked"]

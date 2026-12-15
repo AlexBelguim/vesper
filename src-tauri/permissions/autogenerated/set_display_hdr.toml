@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-set-display-hdr"
+description = "Enables the set_display_hdr command without any pre-configured scope."
+commands.allow = ["set_display_hdr"]
+
+[[permission]]
+identifier = "deny-set-display-hdr"
+description = "Denies the set_display_hdr command without any pre-configured scope."
+commands.deny = ["set_display_hdr"]

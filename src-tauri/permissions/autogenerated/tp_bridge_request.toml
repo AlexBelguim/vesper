@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tp-bridge-request"
+description = "Enables the tp_bridge_request command without any pre-configured scope."
+commands.allow = ["tp_bridge_request"]
+
+[[permission]]
+identifier = "deny-tp-bridge-request"
+description = "Denies the tp_bridge_request command without any pre-configured scope."
+commands.deny = ["tp_bridge_request"]

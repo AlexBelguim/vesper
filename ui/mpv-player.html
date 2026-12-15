@@ -1,0 +1,468 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>libmpv Player — Vesper</title>
+  <link rel="icon" href="vesper-icon.png" />
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d1016;
+      color: #eef1f7;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden;
+      user-select: none;
+    }
+    html.mpv-active, html.mpv-active body {
+      background: transparent !important;
+    }
+    #cover {
+      position: fixed;
+      inset: 0;
+      background: #0d1016;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.15s ease;
+    }
+    #cover.ready {
+      opacity: 0;
+      pointer-events: none;
+    }
+    #coverBox {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #coverBox .hint {
+      color: #94a3b8;
+      font-size: 11.5px;
+      max-width: 520px;
+      text-align: center;
+      word-break: break-all;
+    }
+    #statusMsg {
+      color: #cbd5e1;
+      font-size: 14px;
+      font-weight: 600;
+      text-align: center;
+      padding: 16px 24px;
+      max-width: 520px;
+    }
+    #osd {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(180deg, rgba(0,0,0,0.65) 0%, transparent 18%, transparent 72%, rgba(0,0,0,0.82) 100%);
+      opacity: 1;
+      transition: opacity 0.25s ease;
+    }
+    #osd.idle {
+      opacity: 0;
+      cursor: none;
+    }
+    .top-bar {
+      padding: 14px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title {
+      font-size: 15px;
+      font-weight: 700;
+    }
+    .badges {
+      display: flex;
+      gap: 6px;
+    }
+    .badge {
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255,255,255,0.14);
+      border: 1px solid rgba(255,255,255,0.18);
+    }
+    .badge.hdr {
+      background: rgba(255, 107, 53, 0.25);
+      border-color: rgba(255, 107, 53, 0.6);
+      color: #fed7aa;
+    }
+    .controls {
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .seek {
+      width: 100%;
+      accent-color: #ff6b35;
+      cursor: pointer;
+    }
+    .bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .left-btns, .right-btns {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    button {
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(18, 22, 32, 0.8);
+      color: #fff;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: rgba(255,255,255,0.2);
+    }
+    .time {
+      font-variant-numeric: tabular-nums;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+  <div id="cover">
+    <div id="coverBox">
+      <div id="statusMsg">Connecting to stream…</div>
+      <button id="btnRetry" style="display:none">Retry</button>
+      <div class="hint" id="coverHint"></div>
+    </div>
+  </div>
+  <div id="osd">
+    <div class="top-bar">
+      <div class="title" id="mediaTitle">Loading stream…</div>
+      <div class="badges" id="badges"></div>
+    </div>
+    <div class="controls">
+      <input id="seek" class="seek" type="range" min="0" max="100" step="0.1" value="0" />
+      <div class="bar-row">
+        <div class="left-btns">
+          <button id="btnPlay">Pause</button>
+          <span class="time" id="timeLabel">0:00 / 0:00</span>
+        </div>
+        <div class="right-btns">
+          <button id="btnFs">Fullscreen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (async function () {
+      const { invoke } = window.__TAURI__.core;
+      const { getCurrentWindow } = window.__TAURI__.window;
+      const appWin = getCurrentWindow();
+      const params = new URLSearchParams(location.search);
+      const tabId = params.get('tabId');
+      const statusMsgEl = document.getElementById('statusMsg');
+      const coverEl = document.getElementById('cover');
+      if (!tabId) {
+        statusMsgEl.textContent = 'Missing tabId.';
+        return;
+      }
+
+      const spec = await invoke('get_mpv_tab_launch', { tabId });
+      if (!spec) {
+        document.getElementById('mediaTitle').textContent = 'Stream specification missing.';
+        statusMsgEl.textContent = 'Stream specification missing.';
+        return;
+      }
+      document.getElementById('mediaTitle').textContent = spec.title || 'libmpv Direct Play';
+      document.title = spec.title || 'libmpv Player';
+
+      let paused = false;
+      let duration = 0;
+      let hdrEnabled = false;
+      let hasVideo = false;
+      let audioNoticeTimer = null;
+      let idleTimer = null;
+
+      function bumpOsd() {
+        const osd = document.getElementById('osd');
+        osd.classList.remove('idle');
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { if (!paused && hasVideo) osd.classList.add('idle'); }, 2600);
+      }
+      window.addEventListener('mousemove', bumpOsd);
+
+      function fmt(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return '0:00';
+        const s = Math.floor(sec % 60);
+        const m = Math.floor((sec / 60) % 60);
+        const h = Math.floor(sec / 3600);
+        return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}` : `${m}:${String(s).padStart(2,'0')}`;
+      }
+
+      function revealVideo() {
+        hasVideo = true;
+        clearTimeout(audioNoticeTimer);
+        document.documentElement.classList.add('mpv-active');
+        coverEl.classList.add('ready');
+        invoke('set_active_tab_mpv_mode', { active: true }).catch(() => {});
+        bumpOsd();
+      }
+
+      function hideVideo(msg) {
+        hasVideo = false;
+        clearTimeout(audioNoticeTimer);
+        document.documentElement.classList.remove('mpv-active');
+        coverEl.classList.remove('ready');
+        if (msg) statusMsgEl.textContent = msg;
+        invoke('set_active_tab_mpv_mode', { active: false }).catch(() => {});
+      }
+
+      const wid = await invoke('get_main_window_wid');
+      const initOpts = {
+        wid: wid,
+        vo: 'gpu-next',
+        'gpu-api': 'd3d11',
+        hwdec: 'auto-safe',
+        idle: 'yes',
+        'background-color': '#000000',
+        'target-colorspace-hint': 'yes',
+        'keep-open': 'yes',
+        'demuxer-lavf-o': 'allowed_extensions=ALL,http_seekable=0,seg_max_retry=5',
+        'network-timeout': '20'
+      };
+      if (spec.logFile) initOpts['log-file'] = spec.logFile;
+      if (spec.audioUrl) {
+        initOpts['audio-file'] = spec.audioUrl;
+      }
+      const hdrPairs = [];
+      for (const [k, v] of Object.entries(spec.headers || {})) {
+        if (/^user-agent$/i.test(k)) {
+          initOpts['user-agent'] = String(v);
+        } else if (/^referer$/i.test(k)) {
+          initOpts['referrer'] = String(v);
+        } else if (/^(cookie|origin|authorization)$/i.test(k)) {
+          if (!String(v).includes(',')) {
+            hdrPairs.push(`${k}: ${v}`);
+          }
+        }
+      }
+      if (hdrPairs.length) initOpts['http-header-fields'] = hdrPairs.join(',');
+
+      // ---- Failsafes: connect timeout, automatic reconnect for live streams, manual retry ----
+      const retryBtn = document.getElementById('btnRetry');
+      const coverHint = document.getElementById('coverHint');
+      const CONNECT_TIMEOUT_MS = 30000;
+      const MAX_AUTO_RETRIES = 12;
+      let closing = false;
+      let fileLoaded = false;
+      let autoRetries = 0;
+      let connectTimer = null;
+      let retryTimer = null;
+
+      function showRetry(msg) {
+        hideVideo(msg);
+        retryBtn.style.display = '';
+        coverHint.textContent = spec.logFile ? `Player log: ${spec.logFile}` : '';
+      }
+
+      function armConnectTimer() {
+        clearTimeout(connectTimer);
+        connectTimer = setTimeout(() => {
+          if (closing || hasVideo || fileLoaded) return;
+          scheduleReconnect('Stream did not start within 30 s');
+        }, CONNECT_TIMEOUT_MS);
+      }
+
+      async function loadStream() {
+        if (closing) return;
+        fileLoaded = false;
+        retryBtn.style.display = 'none';
+        armConnectTimer();
+        try {
+          await invoke('plugin:libmpv|command', { name: 'loadfile', args: [spec.url, 'replace'], windowLabel: 'main' });
+        } catch (err) {
+          scheduleReconnect('libmpv error: ' + String(err));
+        }
+      }
+
+      function scheduleReconnect(reason) {
+        if (closing) return;
+        clearTimeout(connectTimer);
+        clearTimeout(retryTimer);
+        if (autoRetries >= MAX_AUTO_RETRIES) {
+          showRetry(`${reason}. Gave up after ${MAX_AUTO_RETRIES} tries.`);
+          return;
+        }
+        autoRetries += 1;
+        const delay = Math.min(30000, 2000 * autoRetries);
+        hideVideo(`${reason} — reconnecting in ${Math.round(delay / 1000)} s (try ${autoRetries}/${MAX_AUTO_RETRIES})…`);
+        retryBtn.style.display = '';
+        retryTimer = setTimeout(loadStream, delay);
+      }
+
+      retryBtn.onclick = () => {
+        clearTimeout(retryTimer);
+        autoRetries = 0;
+        statusMsgEl.textContent = 'Connecting to stream…';
+        loadStream();
+      };
+
+      await window.__TAURI__.event.listen('mpv-event-main', async (evt) => {
+        const p = evt.payload || {};
+        if (p.event === 'file-loaded') {
+          fileLoaded = true;
+          clearTimeout(connectTimer);
+          statusMsgEl.textContent = 'Buffering video…';
+          clearTimeout(audioNoticeTimer);
+          audioNoticeTimer = setTimeout(() => {
+            if (!hasVideo) {
+              statusMsgEl.textContent = '🎵 Playing audio in libmpv';
+            }
+          }, 600);
+        } else if (p.event === 'end-file') {
+          const live = !(duration > 0);
+          if (p.reason === 'error') {
+            const detail = p.file_error || p.error || '';
+            scheduleReconnect(detail ? `Playback failed: ${detail}` : 'Playback failed');
+          } else if (p.reason === 'eof' && live) {
+            // A live stream reaching "end of file" means it dropped: try to pick it up again.
+            scheduleReconnect('Stream dropped');
+          }
+        } else if (p.event === 'property-change') {
+          if (p.name === 'duration' && Number.isFinite(p.data)) duration = p.data;
+          if (p.name === 'time-pos' && Number.isFinite(p.data)) {
+            const seek = document.getElementById('seek');
+            if (duration > 0) seek.value = String((p.data / duration) * 100);
+            document.getElementById('timeLabel').textContent = duration > 0 ? `${fmt(p.data)} / ${fmt(duration)}` : `${fmt(p.data)} · LIVE`;
+          }
+          if (p.name === 'pause') {
+            paused = Boolean(p.data);
+            document.getElementById('btnPlay').textContent = paused ? 'Play' : 'Pause';
+          }
+          if (p.name === 'video-params' && p.data && p.data.w > 0 && p.data.h > 0) {
+            const vp = p.data;
+            autoRetries = 0;
+            clearTimeout(connectTimer);
+            retryBtn.style.display = 'none';
+            revealVideo();
+            const badges = [];
+            if (vp.h >= 2000) badges.push('4K');
+            else if (vp.h >= 1000) badges.push('1080p');
+            else if (vp.h >= 700) badges.push('720p');
+            const g = String(vp.gamma || '').toLowerCase();
+            const c = String(vp.colormatrix || '').toLowerCase();
+            if (g === 'pq' || g === 'hlg' || c === 'dolbyvision') {
+              badges.push(c === 'dolbyvision' ? 'DOLBY VISION' : 'HDR');
+              if (!hdrEnabled) {
+                hdrEnabled = true;
+                invoke('set_display_hdr', { enabled: true }).catch(() => {});
+              }
+            }
+            const elB = document.getElementById('badges');
+            elB.innerHTML = '';
+            for (const b of badges) {
+              const s = document.createElement('span');
+              s.className = 'badge' + (b.includes('HDR') || b.includes('DOLBY') ? ' hdr' : '');
+              s.textContent = b;
+              elB.appendChild(s);
+            }
+          }
+        }
+      });
+
+      try {
+        await invoke('plugin:libmpv|destroy', { windowLabel: 'main' });
+      } catch (_) {}
+
+      try {
+        await invoke('plugin:libmpv|init', {
+          mpvConfig: {
+            initialOptions: initOpts,
+            observedProperties: {
+              'time-pos': 'double',
+              duration: 'double',
+              pause: 'flag',
+              'video-params': 'node',
+              width: 'int64',
+              height: 'int64'
+            }
+          },
+          windowLabel: 'main'
+        });
+      } catch (err) {
+        showRetry('libmpv could not start: ' + String(err));
+      }
+      // The tab may have been closed while the player was starting: don't leave mpv running.
+      if (!(await invoke('get_mpv_tab_launch', { tabId }).catch(() => null))) {
+        closing = true;
+        invoke('plugin:libmpv|destroy', { windowLabel: 'main' }).catch(() => {});
+        return;
+      }
+      loadStream();
+
+      // Vesper's background/idle pause drives mpv here instead of page media.
+      {
+        const vm = window.__vesperMedia || (window.__vesperMedia = {});
+        const clear = () => { try { if (vm.clearNotice) vm.clearNotice(); } catch (_) {} };
+        let heldByVesper = false;
+        const setPause = (value) =>
+          invoke('plugin:libmpv|set_property', { name: 'pause', value, windowLabel: 'main' }).catch(() => {});
+        vm.playing = () => hasVideo && !paused;
+        vm.pause = () => {
+          if (!paused) {
+            heldByVesper = true;
+            setPause(true);
+          }
+          return 'ok';
+        };
+        vm.resume = () => {
+          if (heldByVesper) setPause(false);
+          heldByVesper = false;
+          clear();
+          return 'ok';
+        };
+        vm.release = () => {
+          heldByVesper = false;
+          clear();
+          return 'ok';
+        };
+      }
+
+      document.getElementById('btnPlay').onclick = () => {
+        invoke('plugin:libmpv|set_property', { name: 'pause', value: !paused, windowLabel: 'main' }).catch(() => {});
+      };
+      document.getElementById('seek').oninput = (e) => {
+        if (duration > 0) {
+          const target = (Number(e.target.value) / 100) * duration;
+          invoke('plugin:libmpv|command', { name: 'seek', args: [String(target), 'absolute'], windowLabel: 'main' }).catch(() => {});
+        }
+      };
+      document.getElementById('btnFs').onclick = async () => {
+        const fs = await appWin.isFullscreen();
+        await appWin.setFullscreen(!fs);
+      };
+
+      window.addEventListener('beforeunload', () => {
+        closing = true;
+        clearTimeout(connectTimer);
+        clearTimeout(retryTimer);
+        invoke('set_active_tab_mpv_mode', { active: false }).catch(() => {});
+        invoke('set_display_hdr', { enabled: false }).catch(() => {});
+        invoke('plugin:libmpv|destroy', { windowLabel: 'main' }).catch(() => {});
+      });
+    })();
+  </script>
+</body>
+</html>

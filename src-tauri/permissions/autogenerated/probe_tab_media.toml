@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-probe-tab-media"
+description = "Enables the probe_tab_media command without any pre-configured scope."
+commands.allow = ["probe_tab_media"]
+
+[[permission]]
+identifier = "deny-probe-tab-media"
+description = "Denies the probe_tab_media command without any pre-configured scope."
+commands.deny = ["probe_tab_media"]

@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-get-mpv-tab-launch"
+description = "Enables the get_mpv_tab_launch command without any pre-configured scope."
+commands.allow = ["get_mpv_tab_launch"]
+
+[[permission]]
+identifier = "deny-get-mpv-tab-launch"
+description = "Denies the get_mpv_tab_launch command without any pre-configured scope."
+commands.deny = ["get_mpv_tab_launch"]

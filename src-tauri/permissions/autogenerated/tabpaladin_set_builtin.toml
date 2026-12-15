@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tabpaladin-set-builtin"
+description = "Enables the tabpaladin_set_builtin command without any pre-configured scope."
+commands.allow = ["tabpaladin_set_builtin"]
+
+[[permission]]
+identifier = "deny-tabpaladin-set-builtin"
+description = "Denies the tabpaladin_set_builtin command without any pre-configured scope."
+commands.deny = ["tabpaladin_set_builtin"]

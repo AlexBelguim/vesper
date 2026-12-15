@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-tabpaladin-sync"
+description = "Enables the tabpaladin_sync command without any pre-configured scope."
+commands.allow = ["tabpaladin_sync"]
+
+[[permission]]
+identifier = "deny-tabpaladin-sync"
+description = "Denies the tabpaladin_sync command without any pre-configured scope."
+commands.deny = ["tabpaladin_sync"]

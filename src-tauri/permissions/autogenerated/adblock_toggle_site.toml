@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-adblock-toggle-site"
+description = "Enables the adblock_toggle_site command without any pre-configured scope."
+commands.allow = ["adblock_toggle_site"]
+
+[[permission]]
+identifier = "deny-adblock-toggle-site"
+description = "Denies the adblock_toggle_site command without any pre-configured scope."
+commands.deny = ["adblock_toggle_site"]

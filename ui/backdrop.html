@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Backdrop</title>
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #0d1016;
+      overflow: hidden;
+      user-select: none;
+    }
+    body.drag-x { cursor: col-resize; }
+    body.drag-y { cursor: row-resize; }
+    body.drag-xy { cursor: move; }
+  </style>
+</head>
+<body>
+  <script>
+    // The backdrop shows through the gaps between split panes: dragging a
+    // gap moves that divider.
+    (function () {
+      if (!window.__TAURI__) return;
+      const { invoke } = window.__TAURI__.core;
+      const { listen } = window.__TAURI__.event;
+      let info = null;
+      let drag = null;
+      let queued = null;
+
+      // Free spaces of a saved layout: a dashed box asking for a tab.
+      const drawSlots = (i) => {
+        document.querySelectorAll('.free-slot').forEach((n) => n.remove());
+        for (const p of (i && i.panes) || []) {
+          if (String(p.tabId).indexOf('slot-') !== 0) continue;
+          const box = document.createElement('div');
+          box.className = 'free-slot';
+          box.textContent = 'Drop a tab here';
+          box.style.cssText = `position:fixed;left:${p.rect.x + 6}px;top:${p.rect.y + 6}px;width:${Math.max(0, p.rect.w - 12)}px;height:${Math.max(0, p.rect.h - 12)}px;` +
+            'display:flex;align-items:center;justify-content:center;box-sizing:border-box;border:1.5px dashed rgba(255,255,255,.22);border-radius:10px;color:rgba(255,255,255,.4);font:600 13px system-ui,sans-serif;pointer-events:none;';
+          document.body.appendChild(box);
+        }
+      };
+      const refresh = () =>
+        invoke('get_split_info')
+          .then((i) => { info = i && i.dividers && i.dividers.length ? i : null; drawSlots(i); })
+          .catch(() => { info = null; });
+
+      // The divider under the mouse; the innermost one wins where two meet.
+      const hit = (e) => {
+        if (!info) return null;
+        let found = null;
+        for (const d of info.dividers) {
+          const r = d.rect;
+          const pad = 4;
+          if (e.clientX >= r.x - pad && e.clientX <= r.x + r.w + pad && e.clientY >= r.y - pad && e.clientY <= r.y + r.h + pad) {
+            if (!found || d.path.length > found.path.length) found = d;
+          }
+        }
+        return found;
+      };
+      const setCursor = (h) => {
+        document.body.className = h ? (h.dir === 'h' ? 'drag-x' : 'drag-y') : '';
+      };
+      const ratioAt = (d, e) =>
+        d.dir === 'h' ? (e.clientX - d.parent.x) / d.parent.w : (e.clientY - d.parent.y) / d.parent.h;
+      const send = (done) => {
+        if (!queued) return;
+        const q = queued;
+        queued = null;
+        invoke('set_split_ratio', { path: q.path, ratio: q.ratio, done }).catch(() => {});
+      };
+
+      document.addEventListener('pointerenter', refresh, true);
+      listen('browser:state', refresh).catch(() => {});
+      refresh();
+
+      document.addEventListener('pointermove', (e) => {
+        if (!drag) {
+          setCursor(hit(e));
+          return;
+        }
+        const first = !queued;
+        queued = { path: drag.path, ratio: ratioAt(drag, e) };
+        if (first) requestAnimationFrame(() => send(false));
+      });
+      document.addEventListener('pointerdown', async (e) => {
+        if (e.button !== 0) return;
+        const id = e.pointerId;
+        await refresh();
+        const h = hit(e);
+        if (!h) return;
+        if (e.ctrlKey) {
+          // Ctrl+click: equal sizes in this row or column; with Shift, everywhere.
+          invoke('split_equalize', { path: h.path, all: e.shiftKey }).then(refresh).catch(() => {});
+          return;
+        }
+        drag = h;
+        setCursor(h);
+        try { document.body.setPointerCapture(id); } catch (_) {}
+      });
+      document.addEventListener('contextmenu', async (e) => {
+        e.preventDefault();
+        await refresh();
+        const h = hit(e);
+        if (h) invoke('divider_menu', { path: h.path }).catch(() => {});
+      });
+      const finish = (e) => {
+        if (!drag) return;
+        queued = { path: drag.path, ratio: ratioAt(drag, e) };
+        send(true);
+        drag = null;
+        setCursor(null);
+        refresh();
+      };
+      document.addEventListener('pointerup', finish);
+      document.addEventListener('pointercancel', finish);
+    })();
+  </script>
+</body>
+</html>

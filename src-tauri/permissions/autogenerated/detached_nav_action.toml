@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-detached-nav-action"
+description = "Enables the detached_nav_action command without any pre-configured scope."
+commands.allow = ["detached_nav_action"]
+
+[[permission]]
+identifier = "deny-detached-nav-action"
+description = "Denies the detached_nav_action command without any pre-configured scope."
+commands.deny = ["detached_nav_action"]

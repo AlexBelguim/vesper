@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-unload-group"
+description = "Enables the unload_group command without any pre-configured scope."
+commands.allow = ["unload_group"]
+
+[[permission]]
+identifier = "deny-unload-group"
+description = "Denies the unload_group command without any pre-configured scope."
+commands.deny = ["unload_group"]

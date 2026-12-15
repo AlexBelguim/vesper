@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mark-stack-open"
+description = "Enables the mark_stack_open command without any pre-configured scope."
+commands.allow = ["mark_stack_open"]
+
+[[permission]]
+identifier = "deny-mark-stack-open"
+description = "Denies the mark_stack_open command without any pre-configured scope."
+commands.deny = ["mark_stack_open"]

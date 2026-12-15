@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>TabPaladin</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon192.png">
+  <!-- Version query busts browser/proxy caches on each release.
+       Bump the number together with SHELL_CACHE in sw.js. -->
+  <link rel="stylesheet" href="app.css?v=53">
+  <link rel="stylesheet" href="desktop.css?v=53">
+  <link rel="stylesheet" href="home.css?v=53">
+  <link rel="stylesheet" href="board.css?v=53">
+  <link rel="stylesheet" href="workflows.css?v=53">
+  <link rel="stylesheet" href="settings.css?v=53">
+  <link rel="stylesheet" href="organize.css?v=53">
+  <link rel="stylesheet" href="notesExtras.css?v=53">
+</head>
+<body>
+  <header id="topbar">
+    <button id="brand-home" type="button" title="Back to home" aria-label="Back to home">
+      <img src="icons/icon192.png" alt="" width="22" height="22">
+      <h1>TabPaladin</h1>
+    </button>
+    <!-- The sync chip: what this device holds that the server does not yet
+         (in the sidebar from 900px; on a phone, a count on Home below). -->
+    <div id="sync-chip" class="sync-chip" role="status">
+      <span id="sync-chip-label"></span>
+      <button id="sync-chip-push" type="button" class="ghost" title="Push this device's changes to the server">Push</button>
+      <button id="sync-chip-pull" type="button" class="ghost" title="Pull the server's tree">Pull</button>
+      <small id="sync-chip-time" class="sync-chip-time"></small>
+    </div>
+    <button id="helper-status" class="ghost helper-desktop" type="button">Get the TabPaladin helper</button>
+    <button id="notesBtn" class="ghost" title="Open notes">📝</button>
+    <button id="pushBtn" class="ghost" title="Push latest to sync server">⬆️</button>
+    <div id="menu-wrap">
+      <button id="menuBtn" class="ghost" title="Menu">⋯</button>
+      <div id="menu" class="hidden">
+        <button id="clipBtn" class="menu-item" title="Links waiting to be filed, and a copied link">📥 Inbox</button>
+        <button id="newFolderBtn" class="menu-item" title="Create new folder here">📁+ New folder</button>
+        <button id="helper-create" class="menu-item helper-desktop" disabled>Create Workflow</button>
+        <button id="helper-pin" class="menu-item helper-desktop" disabled>Pin current tab</button>
+        <button id="pullBtn" class="menu-item" title="Pull latest from sync server">⬇️ Pull</button>
+        <button id="settingsBtn" class="menu-item" title="Settings">⚙ Settings</button>
+      </div>
+    </div>
+  </header>
+
+  <nav id="breadcrumb"></nav>
+
+  <div id="status" class="empty">Loading…</div>
+
+  <main id="content">
+  </main>
+
+  <!-- Bottom tab bar. Four destinations is under the threshold where a menu
+       earns its place, and thumbs reach the bottom of a phone more easily than
+       the top-right corner the ⋯ menu lives in. -->
+  <nav id="bottom-nav">
+    <button type="button" data-nav="home" class="on"><span class="bn-i">🏠</span>Home<span class="bn-badge sync-badge hidden" aria-label="Changes not pushed yet"></span></button>
+    <button type="button" data-nav="notes"><span class="bn-i">📝</span>Notes<span class="bn-badge hidden" aria-label="Notes waiting for approval"></span></button>
+    <button type="button" data-nav="inbox"><span class="bn-i">📥</span>Inbox<span class="bn-badge inbox-badge hidden" aria-label="Links waiting to be filed"></span></button>
+    <button type="button" data-nav="settings"><span class="bn-i">⚙</span>Settings</button>
+  </nav>
+
+  <!-- The Inbox's button where there is no tab bar (900px and wider). -->
+  <div id="inbox-fab" class="hidden" title="Inbox: links waiting to be filed">
+    📥 <span id="inbox-count">0</span>
+  </div>
+
+  <!-- Inbox: every link waiting to be filed — shares not uploaded yet, the
+       server's inbox, copied links — and what was filed lately. Drawn by
+       shareSheet.js. -->
+  <div id="inbox-sheet" class="sheet inbox-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="inbox-title">
+    <div class="sheet-header">
+      <strong id="inbox-title">Inbox</strong>
+      <button id="inbox-close" class="ghost" aria-label="Close">✕</button>
+    </div>
+    <div id="inbox-list" class="sheet-list"></div>
+  </div>
+
+  <!-- Save link: the share sheet (shareSheet.js) -->
+  <div id="share-sheet" class="sheet share-sheet hidden" role="dialog" aria-modal="true" aria-labelledby="share-title"></div>
+
+  <!-- Settings modal -->
+  <div id="settings-sheet" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-header">
+      <strong>Settings</strong>
+      <button id="settings-close" class="ghost">✕</button>
+    </div>
+    <div class="sheet-body">
+      <label class="field">
+        <span>Server</span>
+        <input id="cfg-url" type="url" readonly aria-readonly="true" placeholder="https://sync.example.com">
+      </label>
+      <small class="hint">This app connects only to the server it was opened from. To use another server, open that server's web app.</small>
+      <!-- Shown when the server above is not the one this app was opened
+           from: a later release talks only to that one. -->
+      <div id="cfg-origin-notice" class="origin-notice hidden">
+        <small id="cfg-origin-text" class="hint"></small>
+        <button id="cfg-use-origin" type="button" class="ghost-block">Use this server</button>
+      </div>
+
+      <div id="auth-signed-out">
+        <label class="field">
+          <span>Username</span>
+          <input id="cfg-username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="cfg-password" type="password" autocomplete="current-password">
+        </label>
+        <small id="auth-setup-hint" class="hint hidden"></small>
+        <small id="auth-error" class="hint error hidden"></small>
+        <button id="auth-submit" class="primary">Sign in</button>
+      </div>
+
+      <div id="auth-signed-in" class="hidden">
+        <p class="hint">Signed in as <strong id="auth-username-label"></strong><span id="auth-role-label"></span>.</p>
+        <button id="cfg-save" class="primary">Refresh connection</button>
+        <button id="auth-change-password" class="ghost-block">Change password</button>
+        <button id="auth-signout" class="ghost-block">Sign out</button>
+
+        <hr class="sep">
+
+        <strong class="block-title">Bookmarks</strong>
+        <p class="hint">Bring in a browser's existing bookmarks: in the browser, open the bookmark
+          manager and <em>Export bookmarks</em> (works in Chrome, Firefox, Opera, Edge), then upload
+          the HTML file here. Everything lands in a dated "Imported" folder.</p>
+        <button id="bm-import-btn" class="ghost-block">📚 Import bookmarks (HTML file)</button>
+        <input id="bm-import-file" type="file" accept=".html,.htm,text/html" class="hidden">
+
+        <hr class="sep">
+
+        <strong class="block-title">Imports</strong>
+        <p class="hint">Reddit only ever shows your most recent 1000 saved posts. TabPaladin sweeps the list on a schedule and keeps everything it has ever seen, so the archive outgrows that cap.</p>
+        <div id="imports-list"></div>
+        <label class="check-row"><input id="imports-show-removed" type="checkbox"> Show removed sources</label>
+        <button id="imports-add" class="ghost-block">+ Connect Reddit</button>
+
+        <hr class="sep">
+
+        <strong class="block-title">AI chats</strong>
+        <p class="hint">Let an AI chat read your bookmarks and notes and suggest changes. Nothing changes until you
+          approve it under Home › Suggested changes (notes: in Notes).</p>
+        <button id="ai-share-link" class="ghost-block">🔗 1-hour link for a chat that can browse</button>
+        <div id="mcp-block" class="hidden">
+          <p class="hint">MCP, for Claude Code, Claude Desktop and other MCP clients: server
+            <code id="mcp-endpoint"></code>. A token can read and suggest, nothing else. Changing your
+            password revokes every token and ends every 1-hour link.</p>
+          <div id="mcp-tokens-list"></div>
+          <label class="field">
+            <span>New token's name</span>
+            <input id="mcp-token-name" type="text" maxlength="60" autocomplete="off" spellcheck="false" placeholder="e.g. Laptop · Claude Code">
+          </label>
+          <button id="mcp-token-create" class="ghost-block">+ New MCP token</button>
+          <div id="mcp-token-made" class="mcp-made hidden">
+            <p class="hint"><strong>Copy it now: it is shown only this once.</strong></p>
+            <input id="mcp-token-value" type="text" readonly spellcheck="false">
+            <button id="mcp-token-copy" class="ghost-block">Copy token</button>
+            <p class="hint">Claude Code, in a terminal:</p>
+            <textarea id="mcp-token-cmd" readonly rows="4" spellcheck="false"></textarea>
+            <button id="mcp-token-cmd-copy" class="ghost-block">Copy command</button>
+          </div>
+          <small id="mcp-error" class="hint error hidden"></small>
+        </div>
+
+        <div id="users-block" class="hidden">
+          <hr class="sep">
+          <strong class="block-title">Users</strong>
+          <p class="hint">Every account has its own bookmarks, notes, inbox and imports. Changes here ask for your password again.</p>
+          <div id="users-list"></div>
+          <button id="users-add" class="ghost-block">+ Add user</button>
+        </div>
+      </div>
+
+      <div class="helper-desktop">
+        <hr class="sep">
+        <strong class="block-title">TabPaladin helper</strong>
+        <p id="helper-legacy" class="hint hidden" role="status"></p>
+        <p id="helper-note" class="hint">Install the TabPaladin extension, open its Settings, and connect it to this server to save tabs as workflows and open tracked windows. The extension's toolbar still opens its existing interface.</p>
+        <button id="helper-settings" type="button" class="ghost-block">Open helper settings</button>
+        <button id="helper-recent" type="button" class="ghost-block" disabled>Reopen closed tabs</button>
+        <button id="helper-import" type="button" class="ghost-block" disabled>Import staged browser bookmarks</button>
+      </div>
+
+      <!-- Where the working copy is kept on this device, and whether the
+           browser may clear it to make room. Signed in or not: a copy kept
+           for its account over a sign-out lives here too. -->
+      <div id="storage-block">
+        <hr class="sep">
+        <strong class="block-title">Storage</strong>
+        <p id="storage-status" class="hint"></p>
+        <small id="storage-error" class="hint error hidden"></small>
+        <button id="storage-persist" class="ghost-block hidden" type="button">Keep my data on this device</button>
+        <label class="check-row"><input id="push-after-change" type="checkbox"> Push after each change (this device)</label>
+        <small id="push-after-change-hint" class="hint"></small>
+        <!-- Working copies set aside on this device: another account's, or
+             one a restore put aside. Each comes back when its account signs
+             in; here it can be brought back, exported, or discarded. -->
+        <div id="stash-block" class="hidden">
+          <strong class="block-title">Set-aside copies</strong>
+          <p class="hint">Kept on this device, never discarded unasked. Each comes back on its own when its account signs in.</p>
+          <div id="stash-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="helper-save-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="helper-save-title">
+    <div class="sheet-header">
+      <strong id="helper-save-title">Create Workflow</strong>
+      <button id="helper-save-close" type="button" class="ghost" aria-label="Close">✕</button>
+    </div>
+    <div class="sheet-body">
+      <label class="field"><span>Workflow name</span><input id="helper-workflow-title" maxlength="200" autocomplete="off"></label>
+      <p id="helper-save-note" class="hint"></p>
+      <label class="field"><span>Browser window</span><select id="helper-window"><option value="">Current browser window</option></select></label>
+      <button id="helper-windows" type="button" class="ghost">Choose another window</button>
+      <button id="helper-capture" class="ghost-block" type="button">Review this window's tabs</button>
+      <div id="helper-tabs"></div>
+      <button id="helper-save-submit" class="primary" type="button" disabled>Save &amp; close selected tabs</button>
+    </div>
+  </div>
+
+  <!-- Another tab or window of the app edits this device's copy: one at a
+       time, so two never write over each other (see showGuard). -->
+  <div id="primary-guard" class="primary-guard hidden" role="dialog" aria-modal="true" aria-labelledby="primary-guard-title">
+    <div class="primary-guard-card">
+      <img src="icons/icon192.png" alt="" width="48" height="48">
+      <strong id="primary-guard-title">TabPaladin is open in another tab</strong>
+      <p id="primary-guard-text" class="hint"></p>
+      <button id="primary-take" class="primary" type="button">Use here</button>
+      <small id="primary-guard-note" class="hint"></small>
+    </div>
+  </div>
+
+  <!-- Account changes: add, reset, role, delete, and your own password -->
+  <div id="user-sheet" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-header">
+      <strong id="user-sheet-title">Add user</strong>
+      <button id="user-sheet-close" class="ghost">✕</button>
+    </div>
+    <div class="sheet-body">
+      <p id="user-sheet-hint" class="hint"></p>
+      <label class="field" id="user-sheet-name-field">
+        <span>Username</span>
+        <input id="user-sheet-name" type="text" autocapitalize="none" spellcheck="false" autocomplete="off">
+      </label>
+      <label class="field" id="user-sheet-password-field">
+        <span>New password</span>
+        <input id="user-sheet-password" type="text" autocapitalize="none" spellcheck="false" autocomplete="new-password">
+      </label>
+      <button id="user-sheet-generate" class="ghost-block">Generate</button>
+      <label class="field" id="user-sheet-role-field">
+        <span>Role</span>
+        <select id="user-sheet-role">
+          <option value="user" selected>user</option>
+          <option value="admin">admin</option>
+        </select>
+      </label>
+      <label class="field">
+        <span id="user-sheet-current-label">Your password</span>
+        <input id="user-sheet-current" type="password" autocomplete="current-password">
+      </label>
+      <small id="user-sheet-error" class="hint error hidden"></small>
+      <button id="user-sheet-submit" class="primary">Create</button>
+    </div>
+  </div>
+
+  <!-- Notes: Move to… — Unfiled first, then the notebook tree -->
+  <div id="move-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="move-title">
+    <div class="sheet-header">
+      <strong id="move-title">Move to…</strong>
+      <button id="move-close" class="ghost" aria-label="Close">✕</button>
+    </div>
+    <div id="move-list" class="sheet-list"></div>
+    <div class="sheet-footer">
+      <button id="move-new-nb" class="ghost-block" type="button">+ New notebook…</button>
+    </div>
+  </div>
+
+  <!-- Notes: the ⋯ on a notebook -->
+  <div id="nb-sheet" class="sheet hidden" role="dialog" aria-modal="true" aria-labelledby="nb-sheet-title">
+    <div class="sheet-header">
+      <strong id="nb-sheet-title">Notebook</strong>
+      <button id="nb-sheet-close" class="ghost" aria-label="Close">✕</button>
+    </div>
+    <div id="nb-sheet-list" class="sheet-list nb-actions">
+      <button type="button" data-nb-act="new-note">📝 New note here</button>
+      <button type="button" data-nb-act="new-sub">📓 New notebook inside</button>
+      <button type="button" data-nb-act="rename">✏️ Rename…</button>
+      <button type="button" data-nb-act="move">📂 Move to…</button>
+      <button type="button" data-nb-act="delete" class="danger">Delete notebook</button>
+    </div>
+  </div>
+
+  <!-- Reddit importer setup -->
+  <div id="import-sheet" class="sheet hidden" role="dialog" aria-modal="true">
+    <div class="sheet-header">
+      <strong>Connect Reddit</strong>
+      <button id="import-close" class="ghost">✕</button>
+    </div>
+    <div class="sheet-body">
+      <p class="hint">
+        Create an app at <strong>reddit.com/prefs/apps</strong> → <em>create another app…</em> →
+        type <strong>web app</strong>, and set the redirect URI to exactly:
+      </p>
+      <code id="import-redirect" class="redirect-uri"></code>
+      <label class="field">
+        <span>Client ID</span>
+        <input id="import-client-id" type="text" autocapitalize="none" spellcheck="false"
+               placeholder="under the app name">
+      </label>
+      <label class="field">
+        <span>Client secret</span>
+        <input id="import-client-secret" type="password" autocapitalize="none" spellcheck="false">
+      </label>
+      <label class="field">
+        <span>Sweep every (minutes)</span>
+        <input id="import-interval" type="number" min="5" step="5" value="60">
+      </label>
+      <small id="import-error" class="hint error hidden"></small>
+      <button id="import-submit" class="primary">Create &amp; authorise</button>
+    </div>
+  </div>
+
+  <!-- The share core is a classic script: the worker loads the same file. -->
+  <script src="shareCore.js?v=53"></script>
+  <script src="app.js?v=53" type="module"></script>
+</body>
+</html>

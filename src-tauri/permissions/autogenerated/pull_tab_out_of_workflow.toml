@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-pull-tab-out-of-workflow"
+description = "Enables the pull_tab_out_of_workflow command without any pre-configured scope."
+commands.allow = ["pull_tab_out_of_workflow"]
+
+[[permission]]
+identifier = "deny-pull-tab-out-of-workflow"
+description = "Denies the pull_tab_out_of_workflow command without any pre-configured scope."
+commands.deny = ["pull_tab_out_of_workflow"]

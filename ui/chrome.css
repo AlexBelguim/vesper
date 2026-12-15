@@ -1,0 +1,1057 @@
+html, body {
+  height: 76px;
+  overflow: hidden;
+  user-select: none;
+  background: #0e1118;
+}
+
+#chromeRoot {
+  height: 76px;
+  display: flex;
+  flex-direction: column;
+  background: linear-gradient(180deg, #131722 0%, #0f131c 100%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Row 1: Opera-style integrated frameless tab strip */
+#tabRow {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  padding: 0 0 0 6px;
+  gap: 4px;
+}
+
+#tabRow.in-workflow {
+  box-shadow: inset 0 2px 0 var(--wf-color, #38bdf8);
+}
+
+.brand-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.brand-btn img {
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.brand-btn:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+#tabStrip {
+  flex: 0 1 auto;
+  min-width: 0;
+  height: 34px;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  touch-action: none;
+}
+
+#tabStrip::-webkit-scrollbar {
+  display: none;
+}
+
+.scroll-btn {
+  width: 20px;
+  height: 26px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  line-height: 1;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.scroll-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+
+.tear-off-hint {
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(255, 107, 53, 0.24);
+  border: 1px solid rgba(255, 107, 53, 0.55);
+  color: #fed7aa;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.tab-drag-spacer {
+  /* Always wide enough to grab the window by, however full the tab bar is. */
+  flex: 1 0 120px;
+  min-width: 120px;
+  height: 34px;
+}
+
+#tabStripActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.win-controls {
+  display: flex;
+  align-items: stretch;
+  height: 34px;
+  margin-left: 2px;
+  flex-shrink: 0;
+}
+
+.win-btn {
+  width: 40px;
+  height: 34px;
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  padding: 0;
+}
+
+.win-btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+}
+
+.win-btn.close:hover {
+  background: #dc2626;
+  color: #ffffff;
+}
+
+.icon-btn {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 15px;
+  line-height: 1;
+}
+
+.icon-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.ram-pill {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Workflow Collapsed Pill & Back Tab */
+.workflow-tab {
+  position: relative;
+  height: 29px;
+  min-width: 112px;
+  max-width: 204px;
+  padding: 0 8px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 2px solid var(--wf-color, var(--cyan));
+  border-bottom: 0;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.workflow-tab:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.workflow-tab.active {
+  background: #1c2231;
+  border-color: rgba(255, 255, 255, 0.15);
+  border-top: 2px solid var(--wf-color, var(--cyan));
+  box-shadow: 0 -1px 0 var(--wf-color, var(--cyan)) inset;
+}
+
+.workflow-tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+.workflow-back-tab {
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-top: 2px solid var(--wf-color, var(--cyan));
+  border-bottom: 0;
+  background: rgba(56, 189, 248, 0.12);
+  color: #e0f2fe;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.12s ease, box-shadow 0.12s ease;
+}
+
+.workflow-back-tab:hover {
+  background: rgba(56, 189, 248, 0.22);
+}
+
+.group-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--wf-color, var(--group-color, var(--cyan)));
+  flex-shrink: 0;
+}
+
+.group-count {
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.group-sync-btn {
+  height: 22px;
+  margin-bottom: 4px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(251, 191, 36, 0.16);
+  color: #fde68a;
+  font-size: 10.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.group-sync-btn:hover {
+  background: rgba(251, 191, 36, 0.28);
+}
+
+/* Individual Tab */
+.tab {
+  position: relative;
+  height: 29px;
+  flex: 1 1 156px;
+  min-width: 82px;
+  max-width: 188px;
+  padding: 0 6px 0 8px;
+  border-radius: 7px 7px 0 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease;
+}
+
+#tabStrip.compact-icons .tab {
+  flex: 0 0 34px;
+  width: 34px;
+  min-width: 34px;
+  max-width: 34px;
+  padding: 0;
+  justify-content: center;
+}
+
+#tabStrip.compact-icons .tab .tab-title,
+#tabStrip.compact-icons .tab .tab-badge {
+  display: none;
+}
+
+#tabStrip.compact-icons .tab .tab-close {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 13px;
+  height: 13px;
+  font-size: 10px;
+  background: rgba(15, 19, 28, 0.88);
+  opacity: 0;
+  transition: opacity 0.1s ease;
+}
+
+#tabStrip.compact-icons .tab:hover .tab-close {
+  opacity: 1;
+}
+
+.tab.dragging,
+.workflow-tab.dragging {
+  opacity: 0.45;
+}
+
+.drop-before::before,
+.drop-after::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  width: 3px;
+  border-radius: 2px;
+  background: #38bdf8;
+  box-shadow: 0 0 8px #38bdf8;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.drop-before::before {
+  left: -2px;
+}
+
+.drop-after::after {
+  right: -2px;
+}
+
+.drop-into-group {
+  box-shadow: 0 0 0 2px #38bdf8 inset !important;
+  background: rgba(56, 189, 248, 0.22) !important;
+}
+
+.tab.pinned {
+  min-width: 36px;
+  max-width: 44px;
+  padding: 0 8px;
+  justify-content: center;
+}
+
+.tab:hover {
+  background: rgba(255, 255, 255, 0.09);
+  color: var(--text);
+}
+
+.tab.active {
+  background: #1c2231;
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.11);
+  box-shadow: 0 -1px 0 rgba(255, 107, 53, 0.65) inset;
+}
+
+.tab.sleeping {
+  opacity: 0.66;
+}
+
+.tab.sleeping:hover {
+  opacity: 0.92;
+}
+
+.tab-fav {
+  width: 15px;
+  height: 15px;
+  border-radius: 3px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.tab-fav-fallback {
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--text-muted);
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.tab-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.tab-badge {
+  font-size: 10px;
+  color: #7dd3fc;
+  flex-shrink: 0;
+}
+
+.tab-mpv {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 6px var(--accent);
+  flex-shrink: 0;
+}
+
+.tab-close {
+  width: 17px;
+  height: 17px;
+  border-radius: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.tab-close:hover {
+  background: rgba(248, 113, 113, 0.25);
+  color: #fecaca;
+}
+
+.tab.pinned .tab-title,
+.tab.pinned .tab-close {
+  display: none;
+}
+
+/* Row 2: Nav + Omnibox */
+#navRow {
+  position: relative;
+  height: 42px;
+  background: #161b26;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  gap: 7px;
+}
+
+.nav-left, .nav-right {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.nav-btn {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+}
+
+.nav-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+
+.nav-btn.active {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+
+.mode-pill {
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mode-pill:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+.mode-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--green);
+}
+
+.mode-pill.https .mode-dot {
+  background: var(--cyan);
+}
+
+.omnibox-wrap {
+  flex: 1;
+  min-width: 140px;
+  height: 30px;
+  background: #0c0f15;
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  padding: 0 8px 0 11px;
+  gap: 7px;
+  transition: border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.omnibox-wrap:focus-within {
+  border-color: rgba(56, 189, 248, 0.6);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.14);
+}
+
+.omnibox-icon {
+  font-size: 10px;
+  color: var(--green);
+}
+
+.omnibox-icon.http {
+  color: var(--amber);
+}
+
+#omniboxInput {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: 0;
+  outline: none;
+  color: var(--text);
+  font-size: 12.5px;
+}
+
+.omnibox-action {
+  border: 0;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 13px;
+  padding: 2px 5px;
+  border-radius: 999px;
+}
+
+.omnibox-action:hover {
+  color: var(--amber);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.tool-btn {
+  position: relative;
+  height: 28px;
+  min-width: 30px;
+  padding: 0 7px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.tool-btn:hover {
+  background: rgba(255, 255, 255, 0.11);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.tool-btn.active {
+  background: rgba(255, 107, 53, 0.18);
+  border-color: rgba(255, 107, 53, 0.42);
+}
+
+.badge {
+  padding: 1px 5px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.15);
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+}
+
+.badge-accent {
+  background: var(--accent);
+}
+
+.badge-cyan {
+  background: #0284c7;
+}
+
+.badge-amber {
+  background: rgba(251, 191, 36, 0.28);
+  color: #fde68a;
+}
+
+.badge-green {
+  background: rgba(52, 211, 153, 0.28);
+  color: #a7f3d0;
+}
+
+.hidden {
+  display: none !important;
+}
+
+/* Inline context overlay bar over Row 2 */
+.context-overlay {
+  position: absolute;
+  inset: 0;
+  background: #1a202d;
+  border-top: 1px solid rgba(56, 189, 248, 0.35);
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  gap: 8px;
+  z-index: 20;
+}
+
+.ctx-label {
+  font-size: 12px;
+  font-weight: 700;
+  color: #7dd3fc;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ctx-actions {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+}
+
+/* Keep-playing zone: tabs here are never auto-paused or put to sleep */
+.keep-zone {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 29px;
+  padding: 0 4px 0 6px;
+  margin-right: 4px;
+  border-radius: 7px 7px 0 0;
+  border: 1px dashed rgba(52, 211, 153, 0.45);
+  border-bottom: 0;
+  background: rgba(52, 211, 153, 0.08);
+  flex-shrink: 0;
+}
+
+.keep-zone .keep-label {
+  align-self: center;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #6ee7b7;
+  white-space: nowrap;
+  padding-right: 2px;
+}
+
+.keep-zone.empty {
+  padding: 0 7px;
+  opacity: 0.75;
+}
+
+.tab-held {
+  color: #fbbf24;
+}
+
+/* Always in view, left of the scrolling tabs: Back out of a workflow and
+   the keep-playing zone */
+#tabFixed {
+  display: flex;
+  align-items: flex-end;
+  align-self: flex-end;
+  gap: 3px;
+  height: 34px;
+  flex-shrink: 0;
+}
+
+.workflow-back-tab {
+  flex-shrink: 0;
+}
+
+/* A plain group: a chip that folds its tabs away in the bar */
+.workflow-tab.group-chip.open {
+  min-width: 0;
+  padding: 0 9px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.tab.in-group {
+  border-top: 2px solid var(--wf-color, var(--cyan));
+}
+
+.tool-btn [data-icon],
+.nav-btn[data-icon],
+.tool-btn[data-icon],
+.rail-btn[data-icon] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* All tabs of one site folded into a pill */
+.workflow-tab.site-stack {
+  --wf-color: #94a3b8;
+  border-top-style: dashed;
+  min-width: 96px;
+}
+
+/* Drop target that only shows while a tab is dragged */
+.new-group-drop {
+  display: none;
+  align-items: center;
+  height: 29px;
+  padding: 0 12px;
+  border-radius: 7px 7px 0 0;
+  border: 1px dashed rgba(56, 189, 248, 0.55);
+  border-bottom: 0;
+  background: rgba(56, 189, 248, 0.08);
+  color: #7dd3fc;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+#tabStrip.dragging-tab .new-group-drop {
+  display: inline-flex;
+}
+
+/* Group chip and site stack: compact rounded chips, not tab-shaped */
+.workflow-tab.group-chip,
+.workflow-tab.site-stack {
+  height: 24px;
+  min-width: 0;
+  max-width: 190px;
+  margin: 0 2px 4px;
+  padding: 0 9px;
+  gap: 6px;
+  border: 0;
+  border-radius: 8px;
+  box-shadow: none;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+
+.workflow-tab.group-chip {
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 24%, #151923);
+  color: color-mix(in srgb, var(--wf-color, #38bdf8) 55%, #ffffff);
+}
+
+.workflow-tab.group-chip:hover {
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 36%, #151923);
+}
+
+.workflow-tab.group-chip.active {
+  border: 0;
+  box-shadow: 0 0 0 1.5px var(--wf-color, #38bdf8) inset;
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 34%, #151923);
+}
+
+.workflow-tab.group-chip .group-dot {
+  display: none;
+}
+
+.workflow-tab.group-chip .group-count,
+.workflow-tab.site-stack .group-count {
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.28);
+  color: inherit;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.group-layout {
+  font-size: 12px;
+  opacity: 0.9;
+  flex-shrink: 0;
+}
+
+.workflow-tab.site-stack {
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  border-top-style: solid;
+}
+
+.workflow-tab.site-stack:hover {
+  background: rgba(255, 255, 255, 0.13);
+}
+
+.workflow-tab.site-stack.active {
+  border: 0;
+  background: #232b3d;
+  box-shadow: 0 0 0 1.5px rgba(255, 107, 53, 0.7) inset;
+}
+
+.workflow-tab.site-stack .tab-fav {
+  width: 14px;
+  height: 14px;
+}
+
+/* Tabs of an unfolded group: a thin line in the group's colour underneath */
+.tab.in-group {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 -2px 0 var(--wf-color, var(--cyan)) inset;
+}
+
+.tab.in-group.active {
+  box-shadow: 0 -3px 0 var(--wf-color, var(--cyan)) inset;
+}
+
+/* An unfolded group: chip and tabs share one tinted box */
+.group-box {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 31px;
+  padding: 0 4px 0 2px;
+  margin: 0 2px;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in srgb, var(--wf-color, #38bdf8) 55%, transparent);
+  border-bottom: 2px solid var(--wf-color, #38bdf8);
+  border-radius: 10px 10px 0 0;
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 11%, transparent);
+}
+
+.group-box .workflow-tab.group-chip {
+  margin: 0 2px 4px 2px;
+  background: transparent;
+}
+
+.group-box .tab.in-group,
+.group-box .tab.in-group.active {
+  border-top: 1px solid transparent;
+  box-shadow: none;
+  height: 27px;
+  flex: 0 1 150px;
+}
+
+.group-box .tab.in-group.active {
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 30%, #1c2231);
+}
+
+/* The grabbed tab, following the mouse */
+.tab-ghost {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 9999;
+  pointer-events: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 220px;
+  height: 26px;
+  padding: 0 10px;
+  border-radius: 8px;
+  background: #232b3d;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.tab-ghost span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tab.dragging,
+.workflow-tab.dragging {
+  opacity: 0.3;
+  outline: 1px dashed rgba(255, 255, 255, 0.4);
+}
+
+/* Option bar: quieter, grouped look */
+.context-overlay {
+  background: #141925;
+  border-top: 0;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07) inset;
+  padding: 0 10px;
+  gap: 10px;
+}
+
+.ctx-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  max-width: 200px;
+  padding-right: 10px;
+  border-right: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.ctx-actions {
+  gap: 2px;
+  scrollbar-width: none;
+}
+
+.ctx-actions .btn {
+  border: 0;
+  background: transparent;
+  color: #d5dbe7;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: 7px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ctx-actions .btn:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+
+.ctx-actions .btn.btn-cyan {
+  color: #7dd3fc;
+}
+
+.ctx-actions .btn.btn-primary {
+  color: #fdba74;
+}
+
+.ctx-actions .btn.btn-danger {
+  color: #fca5a5;
+  margin-left: auto;
+}
+
+/* The tabs of a group's split view: one frame, no marks per tab */
+.view-box {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  height: 25px;
+  margin: 0 3px 3px 1px;
+  padding: 0 2px 0 6px;
+  border: 1px solid color-mix(in srgb, var(--wf-color, #38bdf8) 70%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 16%, transparent);
+  flex-shrink: 0;
+}
+
+.view-mark {
+  font-size: 12px;
+  color: var(--wf-color, #38bdf8);
+  margin-right: 3px;
+}
+
+.group-box .view-box .tab.in-view,
+.group-box .view-box .tab.in-view.active {
+  height: 21px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  box-shadow: none;
+  flex: 0 1 130px;
+}
+
+.group-box .view-box .tab.in-view.active {
+  background: color-mix(in srgb, var(--wf-color, #38bdf8) 38%, #1c2231);
+}
+
+/* Keep-playing zone: a quiet pill, not a dashed box */
+.keep-zone {
+  align-items: center;
+  height: 25px;
+  margin: 0 6px 3px 2px;
+  padding: 0 3px 0 7px;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  border-radius: 8px;
+  background: rgba(52, 211, 153, 0.07);
+}
+
+.keep-zone .keep-label {
+  font-size: 9px;
+  color: #34d399;
+  padding-right: 4px;
+}
+
+.keep-zone.empty {
+  padding: 0 8px;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: transparent;
+  opacity: 0.65;
+}
+
+.keep-zone.empty .keep-label {
+  padding-right: 0;
+  color: var(--text-muted);
+}
+
+.keep-zone .tab,
+.keep-zone .tab.active {
+  height: 21px;
+  border: 0;
+  border-radius: 6px;
+  box-shadow: none;
+}
+
+.keep-zone .tab.active {
+  background: rgba(52, 211, 153, 0.22);
+}
+
+.tab-row.dragging-tab .keep-zone,
+#tabStrip.dragging-tab ~ * .keep-zone,
+.dragging-tab .keep-zone {
+  border-style: dashed;
+  border-color: rgba(52, 211, 153, 0.7);
+  opacity: 1;
+}

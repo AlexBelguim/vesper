@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-mark-background-open"
+description = "Enables the mark_background_open command without any pre-configured scope."
+commands.allow = ["mark_background_open"]
+
+[[permission]]
+identifier = "deny-mark-background-open"
+description = "Denies the mark_background_open command without any pre-configured scope."
+commands.deny = ["mark_background_open"]
