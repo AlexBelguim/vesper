@@ -13,7 +13,8 @@
       "capabilities": [
         "browser-ui",
         "all-web-tabs",
-        "tp-site-features"
+        "tp-site-features",
+        "builtin-tabpaladin"
       ]
     }
   },

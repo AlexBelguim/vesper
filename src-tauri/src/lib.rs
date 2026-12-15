@@ -4058,16 +4058,23 @@ async fn enter_workflow_view(
         if already_in_group {
             mgr.active_tab_id.clone()
         } else {
+            // The tab used last; when all of them are asleep (just opened),
+            // the first pane of the saved layout, or else the first tab.
+            let in_group = |t: &&tabs::Tab| t.group_id.as_deref() == Some(group_id.as_str());
             mgr.tabs
                 .iter()
-                .filter(|t| t.group_id.as_deref() == Some(group_id.as_str()))
-                .max_by_key(|t| if !t.sleeping { t.last_active_ms } else { 0 })
-                .or_else(|| {
-                    mgr.tabs
-                        .iter()
-                        .find(|t| t.group_id.as_deref() == Some(group_id.as_str()))
-                })
+                .filter(in_group)
+                .filter(|t| !t.sleeping)
+                .max_by_key(|t| t.last_active_ms)
                 .map(|t| t.id.clone())
+                .or_else(|| {
+                    mgr.groups
+                        .iter()
+                        .find(|g| g.id == group_id)
+                        .and_then(|g| g.view.as_ref())
+                        .and_then(|v| v.leaf_ids().into_iter().next())
+                })
+                .or_else(|| mgr.tabs.iter().find(in_group).map(|t| t.id.clone()))
         }
     };
     if let Some(tid) = target_tab_id {
@@ -5704,6 +5711,32 @@ async fn tabpaladin_sync(app: AppHandle, state: tauri::State<'_, AppState>) -> R
     Ok(snap)
 }
 
+/// Put a workflow's tabs back the way they were arranged when it was saved.
+/// Returns the tab in the first pane.
+fn restore_workflow_layout(
+    mgr: &mut TabManager,
+    group: &mut TabGroup,
+    created: &[tabs::Tab],
+    saved_layout: Option<Value>,
+) -> Option<String> {
+    let view = saved_layout
+        .and_then(|v| serde_json::from_value::<SplitNode>(v).ok())
+        .and_then(|v| {
+            v.tidy().map_ids(&|bid| {
+                created.iter().find(|t| t.bookmark_id.as_deref() == Some(bid)).map(|t| t.id.clone())
+            })
+        })
+        .filter(|v| v.cell_count() >= 2 && !v.leaf_ids().is_empty())?;
+    let first_pane = view.leaf_ids().into_iter().next();
+    if let Some(g) = mgr.groups.iter_mut().find(|g| g.id == group.id) {
+        g.view = Some(view.clone());
+        g.layout = Some("custom".to_string());
+    }
+    group.view = Some(view);
+    group.layout = Some("custom".to_string());
+    first_pane
+}
+
 #[tauri::command]
 async fn tabpaladin_open_workflow(
     app: AppHandle,
@@ -5725,24 +5758,7 @@ async fn tabpaladin_open_workflow(
     let (group, created, first_pane) = {
         let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
         let (mut group, created) = mgr.open_lazy_workflow(wf.title, wf.id, wf.root_id, items);
-        // Put the tabs back the way they were arranged when it was saved.
-        let view = saved_layout
-            .and_then(|v| serde_json::from_value::<SplitNode>(v).ok())
-            .and_then(|v| {
-                v.tidy().map_ids(&|bid| {
-                    created.iter().find(|t| t.bookmark_id.as_deref() == Some(bid)).map(|t| t.id.clone())
-                })
-            })
-            .filter(|v| v.cell_count() >= 2 && !v.leaf_ids().is_empty());
-        let first_pane = view.as_ref().and_then(|v| v.leaf_ids().into_iter().next());
-        if let Some(view) = view {
-            if let Some(g) = mgr.groups.iter_mut().find(|g| g.id == group.id) {
-                g.view = Some(view.clone());
-                g.layout = Some("custom".to_string());
-            }
-            group.view = Some(view);
-            group.layout = Some("custom".to_string());
-        }
+        let first_pane = restore_workflow_layout(&mut mgr, &mut group, &created, saved_layout);
         note_workflow_views(&mut mgr);
         (group, created, first_pane)
     };
@@ -5946,6 +5962,13 @@ async fn tp_bridge_request(
         .lock()
         .map(|c| c.active_tabpaladin_url())
         .unwrap_or_default();
+    // Any program can serve a page on this computer: only Vesper's own
+    // TabPaladin (or the one set up in Settings) gets to see the tabs.
+    if let Ok(at) = webview.url() {
+        if matches!(at.host_str(), Some("127.0.0.1")) && !same_origin(at.as_str(), &cfg_tp_url) {
+            return Err("This page is not Vesper's TabPaladin.".to_string());
+        }
+    }
     let caller_origin = body
         .get("origin")
         .and_then(|v| v.as_str())
@@ -6186,9 +6209,13 @@ async fn tp_bridge_request(
                 })
                 .unwrap_or_default();
 
+            let saved_layout = state.tabpaladin.layout_for(&wf_id);
             let (group, created) = {
                 let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
-                mgr.open_lazy_workflow(title, wf_id.clone(), None, items)
+                let (mut group, created) = mgr.open_lazy_workflow(title, wf_id.clone(), None, items);
+                restore_workflow_layout(&mut mgr, &mut group, &created, saved_layout);
+                note_workflow_views(&mut mgr);
+                (group, created)
             };
             if let Some(account) = body.get("account").filter(|a| !a.is_null()) {
                 let tracked: Vec<(String, TrackedWebTab)> = created

@@ -41,6 +41,7 @@ const PAGE_EXTRA: &str = r##"<script>
     #auth-change-password, #auth-signout, #cfg-save, #users-block, #mcp-block, #ai-share-link,
     #imports-list, #imports-add, #push-after-change-hint, #storage-persist,
     label:has(> #cfg-url), label:has(> #imports-show-removed), label:has(> #push-after-change),
+    .home-action.a-clip, .home-action.a-pull, .home-action.a-push, #bottom-nav [data-nav="inbox"],
     #cfg-origin-notice, .desktop-nav-item[data-route="inbox"], .da-signout, .da-sub, .dn-badge-sync,
     .vesper-local-hide { display: none !important; }`;
   const style = document.createElement('style');
