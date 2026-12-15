@@ -7,25 +7,25 @@
 
 Drag a tab onto a side of the page and the two share the window. Keep going for as many panes as you like, then save the layout and use it again in another group.
 
-<a href="docs/panes-and-layouts.mp4"><img src="docs/panes-and-layouts.webp" width="100%" alt="Dragging tabs onto the sides of a page until four pages share the window"></a>
+<a href="https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/panes-and-layouts.mp4"><img src="docs/panes-and-layouts.webp" width="100%" alt="Dragging tabs onto the sides of a page until four pages share the window"></a>
 
-**[▶ Watch the whole video](docs/panes-and-layouts.mp4)** (1:05)
+**[▶ Watch the whole video](https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/panes-and-layouts.mp4)** (1:05)
 
 ## Groups and workflows
 
 Save a group of tabs as a workflow, close it, and open it later with the same tabs in the same layout. Workflows live in TabPaladin, the bookmarks and notes app inside Vesper, and stay on your computer.
 
-<a href="docs/groups-and-workflows.mp4"><img src="docs/groups-and-workflows.webp" width="100%" alt="Closing a saved group and opening it again from the TabPaladin panel with the same layout"></a>
+<a href="https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/groups-and-workflows.mp4"><img src="docs/groups-and-workflows.webp" width="100%" alt="Closing a saved group and opening it again from the TabPaladin panel with the same layout"></a>
 
-**[▶ Watch the whole video](docs/groups-and-workflows.mp4)** (0:48)
+**[▶ Watch the whole video](https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/groups-and-workflows.mp4)** (0:48)
 
 ## Video downloader
 
 The media button counts the videos on the page. Pick the best quality or only the sound, and follow the download in the side panel.
 
-<a href="docs/video-downloader.mp4"><img src="docs/video-downloader.webp" width="100%" alt="Choosing a quality in the side panel, downloading a film and playing it"></a>
+<a href="https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/video-downloader.mp4"><img src="docs/video-downloader.webp" width="100%" alt="Choosing a quality in the side panel, downloading a film and playing it"></a>
 
-**[▶ Watch the whole video](docs/video-downloader.mp4)** (0:31)
+**[▶ Watch the whole video](https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/video-downloader.mp4)** (0:31)
 
 ## Mouse shortcuts
 
