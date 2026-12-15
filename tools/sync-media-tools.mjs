@@ -54,8 +54,8 @@ const own = path.join(root, 'LICENSE');
 if (!fs.existsSync(own)) die('LICENSE (Vesper\'s own, GPL v3) is missing from the project folder');
 fs.copyFileSync(own, path.join(licDir, 'Vesper-LICENSE.txt'));
 // Where the source code of this very build can be had: GPL v3 asks for it.
-const sourceUrl = (process.env.VESPER_SOURCE_URL || '').trim();
-if (!sourceUrl) console.warn('[media-tools] VESPER_SOURCE_URL is not set: the notices say the source is available from the publisher on request');
+// (VESPER_SOURCE_URL for a build made from a copy published elsewhere.)
+const sourceUrl = (process.env.VESPER_SOURCE_URL || 'https://github.com/AlexBelguim/vesper').trim();
 
 const ytVersion = execFileSync(path.join(toolsDir, 'yt-dlp.exe'), ['--version'], { encoding: 'utf8' }).trim();
 const ffReadme = fs.readFileSync(path.join(ffDir, 'README.txt'), 'utf8');
