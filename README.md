@@ -43,6 +43,7 @@ The media button counts the videos on the page. Pick the best quality or only th
 
 - **Site stacks:** tabs from the same site fold into one.
 - **Sleeping tabs:** idle tabs are unloaded to free memory.
+- **File downloads:** one list with progress, pause and resume. They keep going when you close the tab.
 - **Video player:** mpv, with HDR.
 - **Live-stream recorder.**
 - **Ad and popup blocking.**
