@@ -303,7 +303,7 @@ pub struct DownloadJob {
     pub title: String,
     pub url: String,
     pub output_path: String,
-    pub status: String, // "queued" | "downloading" | "muxing" | "waiting" | "completed" | "failed" | "cancelled"
+    pub status: String, // "queued" | "downloading" | "muxing" | "waiting" | "paused" | "confirm" | "completed" | "failed" | "cancelled"
     pub progress_pct: Option<f64>,
     pub downloaded_bytes: u64,
     pub total_bytes: Option<u64>,
@@ -315,11 +315,17 @@ pub struct DownloadJob {
     /// Files already saved for a live recording (one per uninterrupted stretch of the stream).
     #[serde(default)]
     pub parts: Vec<String>,
+    /// An ordinary file the page offered (file_downloads.rs), not a video.
+    #[serde(default)]
+    pub is_file: bool,
+    /// Paused or broken off half-way, and the rest can still be fetched.
+    #[serde(default)]
+    pub can_resume: bool,
 }
 
 /// A job counts as active (keeps its tab awake, blocks "clear finished") in these states.
 pub fn job_is_active(status: &str) -> bool {
-    matches!(status, "queued" | "downloading" | "muxing" | "waiting")
+    matches!(status, "queued" | "downloading" | "muxing" | "waiting" | "paused" | "confirm")
 }
 
 /// How long a dropped live recording keeps watching for the stream to come back.
@@ -417,6 +423,29 @@ impl MediaService {
         guard.clone()
     }
 
+    pub fn add_job(&self, job: DownloadJob) {
+        self.jobs.lock().unwrap_or_else(|e| e.into_inner()).insert(0, job);
+    }
+
+    /// Where the running downloads will end up: those files don't exist yet,
+    /// but their names are taken.
+    pub fn active_output_paths(&self) -> Vec<String> {
+        let guard = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .iter()
+            .filter(|j| job_is_active(&j.status))
+            .map(|j| j.output_path.clone())
+            .collect()
+    }
+
+    /// Is the page of this tab still bringing in a file? (Its view has to stay.)
+    pub fn tab_has_file_download(&self, tab_id: &str) -> bool {
+        let guard = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
+        guard
+            .iter()
+            .any(|j| j.is_file && job_is_active(&j.status) && j.tab_id.as_deref() == Some(tab_id))
+    }
+
     pub fn active_download_tab_ids(&self) -> Vec<String> {
         let guard = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
         guard
@@ -472,7 +501,7 @@ impl MediaService {
         }
     }
 
-    fn update_job<G: FnOnce(&mut DownloadJob)>(&self, job_id: &str, f: G) {
+    pub fn update_job<G: FnOnce(&mut DownloadJob)>(&self, job_id: &str, f: G) {
         let mut jobs = self.jobs.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(j) = jobs.iter_mut().find(|j| j.id == job_id) {
             f(j);
@@ -653,6 +682,7 @@ impl MediaService {
         if let Some(job) = guard.iter_mut().find(|j| j.id == job_id) {
             if job_is_active(&job.status) {
                 job.status = "cancelled".to_string();
+                job.speed_text = "Cancelled".to_string();
             }
         }
         Ok(())
@@ -756,6 +786,8 @@ impl MediaService {
             is_live: is_live_stream,
             started_at_ms: chrono::Utc::now().timestamp_millis(),
             parts: Vec::new(),
+            is_file: false,
+            can_resume: false,
         };
 
         let (cancel_tx, cancel_rx) = watch::channel(JobSignal::Running);
@@ -909,6 +941,8 @@ impl MediaService {
             is_live: false,
             started_at_ms: chrono::Utc::now().timestamp_millis(),
             parts: Vec::new(),
+            is_file: false,
+            can_resume: false,
         };
 
         let (cancel_tx, mut cancel_rx) = watch::channel(JobSignal::Running);
@@ -1006,6 +1040,10 @@ impl MediaService {
                                                     if let Some(j) = jobs.iter_mut().find(|j| j.id == id_clone) {
                                                         j.progress_pct = Some(pct);
                                                         j.speed_text = speed_txt;
+                                                        if let Some(total) = parse_ytdlp_total(&l) {
+                                                            j.total_bytes = Some(total);
+                                                            j.downloaded_bytes = (total as f64 * pct / 100.0) as u64;
+                                                        }
                                                     }
                                                 }
                                                 on_update();
@@ -2338,6 +2376,47 @@ fn unique_output_path(dir: &Path, title: &str, ext: &str) -> PathBuf {
     dir.join(format!("{stem}_{}.{ext}", chrono::Utc::now().timestamp()))
 }
 
+/// This path, or "name (2).ext" and so on when the file exists or is being
+/// downloaded right now.
+pub fn free_output_path(path: &Path, taken: &[String]) -> PathBuf {
+    let is_free = |p: &Path| {
+        let s = p.to_string_lossy().to_lowercase();
+        !p.exists() && !taken.iter().any(|t| t.to_lowercase() == s)
+    };
+    if is_free(path) {
+        return path.to_path_buf();
+    }
+    let dir = path.parent().unwrap_or(Path::new(""));
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // Keep double endings together: "data (2).tar.gz".
+    let cut = match name.to_ascii_lowercase().rfind(".tar.") {
+        Some(i) if i > 0 => i,
+        _ => name.rfind('.').filter(|i| *i > 0).unwrap_or(name.len()),
+    };
+    let (stem, ext) = name.split_at(cut);
+    (2..)
+        .map(|n| dir.join(format!("{stem} ({n}){ext}")))
+        .find(|p| is_free(p))
+        .unwrap_or_else(|| path.to_path_buf())
+}
+
+/// The size in "[download]  12.3% of ~  50.00MiB at …", in bytes.
+fn parse_ytdlp_total(line: &str) -> Option<u64> {
+    let rest = line.strip_prefix("[download]")?;
+    let size = rest.split_once("% of")?.1.trim_start_matches([' ', '~']).split_whitespace().next()?;
+    let unit_at = size.find(|c: char| c.is_ascii_alphabetic())?;
+    let value: f64 = size[..unit_at].parse().ok()?;
+    let unit = match &size[unit_at..] {
+        "B" => 1.0,
+        "KiB" => 1024.0,
+        "MiB" => 1024.0 * 1024.0,
+        "GiB" => 1024.0 * 1024.0 * 1024.0,
+        "TiB" => 1024.0f64.powi(4),
+        _ => return None,
+    };
+    Some((value * unit) as u64)
+}
+
 fn parse_ytdlp_percent(line: &str) -> Option<f64> {
     let rest = line.strip_prefix("[download]")?.trim();
     let pct_idx = rest.find('%')?;
@@ -2377,6 +2456,31 @@ fn parse_ytdlp_output_path(line: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn free_names_skip_files_on_disk_and_running_downloads() {
+        let dir = std::env::temp_dir().join(format!("vesper-names-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.zip"), b"x").unwrap();
+        let name = |n: &str, taken: &[String]| {
+            free_output_path(&dir.join(n), taken).file_name().unwrap().to_string_lossy().into_owned()
+        };
+        assert_eq!(name("new.zip", &[]), "new.zip");
+        assert_eq!(name("a.zip", &[]), "a (2).zip");
+        let busy = vec![dir.join("A (2).zip").to_string_lossy().into_owned(), dir.join("b.tar.gz").to_string_lossy().into_owned()];
+        assert_eq!(name("a.zip", &busy), "a (3).zip");
+        assert_eq!(name("b.tar.gz", &busy), "b (2).tar.gz");
+        std::fs::write(dir.join("LICENSE"), b"x").unwrap();
+        assert_eq!(name("LICENSE", &[]), "LICENSE (2)");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn reads_the_size_from_ytdlp_progress() {
+        assert_eq!(parse_ytdlp_total("[download]  12.3% of   10.00MiB at    1.20MiB/s ETA 00:07"), Some(10 * 1024 * 1024));
+        assert_eq!(parse_ytdlp_total("[download]   1.0% of ~  2.00GiB at  Unknown B/s ETA Unknown (frag 1/90)"), Some(2 * 1024 * 1024 * 1024));
+        assert_eq!(parse_ytdlp_total("[download] Destination: x.mp4"), None);
+    }
 
     #[test]
     fn filters_hls_segments_and_adaptive_chunks() {
@@ -2596,6 +2700,8 @@ mod live_resume_tests {
             is_live: true,
             started_at_ms: 0,
             parts: Vec::new(),
+            is_file: false,
+            can_resume: false,
         });
         let relay = crate::stream_relay::MediaRelay::start();
         let (cancel_tx, cancel_rx) = watch::channel(JobSignal::Running);

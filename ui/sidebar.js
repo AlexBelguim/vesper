@@ -712,13 +712,22 @@
   // changes (jobs added/removed, a status change); otherwise patch text in place so the buttons
   // under the mouse are not replaced mid-click.
   let lastDlShape = '';
+  function dlSize(bytes) {
+    if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
+    if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(1)} MB`;
+    return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  }
   function dlSubText(j) {
-    const mb = (j.downloadedBytes / (1024 * 1024)).toFixed(1);
-    return `${mb} MB · ${j.speedText}${j.error ? ' — ' + j.error : ''}`;
+    const got = j.downloadedBytes || 0;
+    const busy = ['downloading', 'muxing', 'waiting', 'queued', 'paused', 'confirm'].includes(j.status);
+    let size = '';
+    if (busy && j.totalBytes) size = `${dlSize(got)} of ${dlSize(j.totalBytes)}`;
+    else if (got) size = dlSize(got);
+    return `${size ? size + ' · ' : ''}${j.speedText}${j.error ? ' — ' + j.error : ''}`;
   }
   function renderDownloads() {
     const dlEl = $('downloadsList');
-    const shape = downloadJobs.map((j) => `${j.id}:${j.status}:${j.progressPct != null}`).join('|');
+    const shape = downloadJobs.map((j) => `${j.id}:${j.status}:${j.progressPct != null}:${j.canResume}`).join('|');
     if (shape === lastDlShape && downloadJobs.length) {
       for (const j of downloadJobs) {
         const box = dlEl.querySelector(`[data-job-id="${j.id}"]`);
@@ -758,14 +767,22 @@
       const subText = dlSubText(j);
       const subEl = el('div', 'item-sub', subText);
       subEl.title = subText;
-      if (j.error || j.status === 'waiting') {
+      if (j.error || j.status === 'waiting' || j.status === 'confirm') {
         subEl.style.whiteSpace = 'normal';
         subEl.style.wordBreak = 'break-word';
       }
       box.appendChild(subEl);
 
       const row = el('div', 'row');
-      if (j.status === 'downloading' || j.status === 'muxing' || j.status === 'waiting') {
+      const btn = (label, cls, cmd) => {
+        const b = el('button', `btn ${cls}btn-sm`, label);
+        b.onclick = () => invoke(cmd, { jobId: j.id }).catch(showMediaErr);
+        row.appendChild(b);
+      };
+      if (j.isFile && j.status === 'downloading') btn('Pause', '', 'pause_download');
+      if (j.status === 'confirm') btn('Show Warning', 'btn-cyan ', 'confirm_download');
+      if (j.isFile && j.canResume) btn('Resume', 'btn-cyan ', 'resume_download');
+      if (j.status === 'downloading' || j.status === 'muxing' || j.status === 'waiting' || j.status === 'paused' || j.status === 'confirm') {
         if (j.isLive && (j.status === 'downloading' || j.status === 'waiting')) {
           const stopBtn = el('button', 'btn btn-cyan btn-sm', j.status === 'waiting' ? 'Stop waiting' : 'Stop & Save');
           stopBtn.onclick = () => invoke('stop_and_save_download', { jobId: j.id }).catch(showMediaErr);
@@ -775,12 +792,13 @@
         cBtn.title = j.isLive ? 'Stops and deletes the part being recorded (saved parts are kept)' : '';
         cBtn.onclick = () => invoke('cancel_download', { jobId: j.id });
         row.appendChild(cBtn);
-      } else {
+      } else if (j.status === 'completed' || !j.isFile) {
+        if (j.status === 'completed') btn('Open', 'btn-cyan ', 'open_downloaded_file');
         const fBtn = el('button', 'btn btn-sm', 'Show in Folder');
         fBtn.onclick = () => invoke('open_download_folder', { jobId: j.id });
         row.appendChild(fBtn);
       }
-      box.appendChild(row);
+      if (row.childElementCount) box.appendChild(row);
       dlEl.appendChild(box);
     }
   }

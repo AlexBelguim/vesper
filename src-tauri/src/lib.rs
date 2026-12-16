@@ -20,6 +20,7 @@ use tokio::sync::mpsc;
 mod adblock_engine;
 mod bitwarden;
 mod config;
+mod file_downloads;
 mod hdr;
 mod history;
 mod tp_local;
@@ -604,6 +605,159 @@ fn mpv_has_owner(app: &AppHandle) -> bool {
     let state = app.state::<AppState>();
     let mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
     mgr.tabs.iter().any(|t| t.mpv_launch.is_some() && !t.sleeping)
+}
+
+/// Tabs a page opened (a link with its own tab): tab id -> the tab it came from.
+static OPENED_BY_PAGE: Mutex<Option<HashMap<String, String>>> = Mutex::new(None);
+fn note_opened_by_page(tab_id: &str, opener: &str) {
+    OPENED_BY_PAGE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert_with(HashMap::new)
+        .insert(tab_id.to_string(), opener.to_string());
+}
+
+/// Closed tabs whose page view stays, hidden, until its file is in.
+static PARKED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// Do something on the main thread shortly, outside the event being handled now.
+fn soon_on_main(app: &AppHandle, f: impl FnOnce(&AppHandle) + Send + 'static) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(std::time::Duration::from_millis(150)).await;
+        let app_c = app.clone();
+        let _ = app.run_on_main_thread(move || f(&app_c));
+    });
+}
+
+fn is_parked(tab_id: &str) -> bool {
+    PARKED.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|id| id == tab_id)
+}
+
+fn tab_is_shown(app: &AppHandle, tab_id: &str) -> bool {
+    let state = app.state::<AppState>();
+    let active = state.tabs.lock().unwrap_or_else(|e| e.into_inner()).active_tab_id.as_deref() == Some(tab_id);
+    // A detached window or the side panel has no tab record: those are on screen.
+    active
+        || state.last_visible.lock().unwrap_or_else(|e| e.into_inner()).iter().any(|id| id == tab_id)
+        || app.get_webview(&webview_label(tab_id)).is_none()
+}
+
+/// Close the page view of a tab that goes away. A view that is still bringing
+/// in a file would take the download with it, so that one is only hidden.
+fn close_tab_webview(app: &AppHandle, tab_id: &str) {
+    let Some(wv) = app.get_webview(&webview_label(tab_id)) else {
+        return;
+    };
+    // A file waiting for its Keep/Delete answer can't get one any more.
+    let media = Arc::clone(&app.state::<AppState>().media);
+    for j in media.list_jobs() {
+        if j.status == "confirm" && j.tab_id.as_deref() == Some(tab_id) {
+            let _ = media.cancel_job(&j.id);
+            file_downloads::cancel(app, &j.id);
+        }
+    }
+    if media.tab_has_file_download(tab_id) {
+        PARKED.lock().unwrap_or_else(|e| e.into_inner()).push(tab_id.to_string());
+        set_media_hold(&wv, "pause");
+        let _ = wv.hide();
+    } else {
+        file_downloads::forget_tab(app, tab_id);
+        let _ = wv.close();
+    }
+}
+
+fn after_download_ended(app: &AppHandle, tab_id: &str) {
+    if app.state::<AppState>().media.tab_has_file_download(tab_id) {
+        return;
+    }
+    let mut parked = PARKED.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(i) = parked.iter().position(|id| id == tab_id) else {
+        drop(parked);
+        if tab_shows_nothing(app, tab_id) {
+            close_empty_tab(app, tab_id);
+        }
+        return;
+    };
+    parked.remove(i);
+    drop(parked);
+    let tid = tab_id.to_string();
+    soon_on_main(app, move |app| close_tab_webview(app, &tid));
+}
+
+fn tab_shows_nothing(app: &AppHandle, tab_id: &str) -> bool {
+    app.get_webview(&webview_label(tab_id))
+        .and_then(|wv| wv.url().ok())
+        .is_some_and(|u| u.as_str() == "about:blank")
+}
+
+/// A click turned out to be a file. `page` is what the tab is really showing.
+/// `may_ask`: the file may need a Keep/Delete answer, which only this tab can ask.
+fn after_download_started(app: &AppHandle, tab_id: &str, page: &str, can_go_back: bool, may_ask: bool) {
+    let blank = page.is_empty() || page == "about:blank";
+    let state = app.state::<AppState>();
+    {
+        let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(tab) = mgr.find_tab_mut(tab_id) {
+            // The address was already changed to the file's: put the page's back.
+            if !blank {
+                tab.url = page.to_string();
+            }
+            tab.loading = false;
+        }
+    }
+    let _ = state.state_dirty_tx.send(());
+    if blank && !can_go_back && !may_ask {
+        close_empty_tab(app, tab_id);
+    }
+}
+
+/// A tab that was only opened for a download link has nothing to show.
+fn close_empty_tab(app: &AppHandle, tab_id: &str) {
+    let opener = OPENED_BY_PAGE
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .as_mut()
+        .and_then(|m| m.remove(tab_id));
+    let Some(opener) = opener else {
+        return;
+    };
+    let tid = tab_id.to_string();
+    soon_on_main(app, move |app| {
+        let state = app.state::<AppState>();
+        let back_to_opener = {
+            let mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
+            mgr.active_tab_id.as_deref() == Some(tid.as_str()) && mgr.find_tab(&opener).is_some()
+        };
+        if back_to_opener {
+            let _ = activate_tab_internal(app, &opener);
+        }
+        let closed_before = state.tabs.lock().unwrap_or_else(|e| e.into_inner()).closed_tabs.len();
+        let _ = close_tab_internal(app, &tid);
+        {
+            // "Reopen closed tab" shouldn't download the file again.
+            let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
+            if mgr.closed_tabs.len() > closed_before {
+                mgr.closed_tabs.pop();
+            }
+        }
+        emit_browser_state(app);
+    });
+}
+
+/// Show the Downloads list (Ctrl+J).
+fn show_downloads_panel(app: &AppHandle) {
+    soon_on_main(app, |app| {
+        {
+            let state = app.state::<AppState>();
+            let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
+            mgr.sidebar_panel = "media".to_string();
+            mgr.sidebar_open = true;
+            mgr.tp_panel_open = false;
+        }
+        relayout(app);
+        emit_browser_state(app);
+    });
 }
 
 fn emit_downloads(app: &AppHandle) {
@@ -1633,6 +1787,7 @@ fn spawn_tab_webview(
                         None,
                     );
                     if let Ok(new_tab) = made {
+                        note_opened_by_page(&new_tab.id, &after_tid);
                         {
                             let st = app_open.state::<AppState>();
                             let mut mgr = st.tabs.lock().unwrap_or_else(|e| e.into_inner());
@@ -1649,16 +1804,19 @@ fn spawn_tab_webview(
                     }
                     return;
                 }
-                let _ = create_tab_internal(
+                let made = create_tab_internal(
                     &app_open,
                     Some(u_str),
                     active_wf_gid,
                     false,
                     !is_bg,
-                    Some(after_tid),
+                    Some(after_tid.clone()),
                     false,
                     None,
                 );
+                if let Ok(new_tab) = made {
+                    note_opened_by_page(&new_tab.id, &after_tid);
+                }
             });
             NewWindowResponse::Deny
         });
@@ -1694,6 +1852,7 @@ fn spawn_tab_webview(
         focus_tx: state.focus_tx.clone(),
     };
     attach_tab_webview_hooks(app, tab_id, &wv, hook_svc);
+    file_downloads::attach(app, tab_id, &wv);
     {
         let st = app.state::<AppState>();
         let mobile = st.tabs.lock().unwrap_or_else(|e| e.into_inner()).find_tab(tab_id).map(|t| t.mobile).unwrap_or(false);
@@ -1774,6 +1933,7 @@ fn ensure_tp_panel_webview(app: &AppHandle) -> Result<(), String> {
             PhysicalSize::new(w_px, m.content_h_px),
         )
         .map_err(|e| format!("Failed to create TabPaladin panel: {e}"))?;
+    file_downloads::attach(app, "tp-panel", &wv);
     if m.tp_panel_w_px == 0 {
         let _ = wv.hide();
     }
@@ -1959,6 +2119,9 @@ fn create_and_maybe_activate_tab(
 
 fn unload_tab_internal(app: &AppHandle, tab_id: &str) -> Result<(), String> {
     let state = app.state::<AppState>();
+    if state.media.tab_has_file_download(tab_id) {
+        return Err("This tab is still downloading a file.".to_string());
+    }
     let active_id = {
         let mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
         mgr.active_tab_id.clone()
@@ -1980,9 +2143,7 @@ fn unload_tab_internal(app: &AppHandle, tab_id: &str) -> Result<(), String> {
         }
     }
 
-    if let Some(wv) = app.get_webview(&webview_label(tab_id)) {
-        let _ = wv.close();
-    }
+    close_tab_webview(app, tab_id);
     let (was_mpv_tab, mpv_relay_tok) = {
         let mut mgr = state.tabs.lock().unwrap_or_else(|e| e.into_inner());
         let mut flag = false;
@@ -2133,9 +2294,7 @@ fn close_tab_internal(app: &AppHandle, tab_id: &str) -> Result<(), String> {
         state.hdr.restore();
         destroy_mpv_in_background(app);
     }
-    if let Some(wv) = app.get_webview(&webview_label(tab_id)) {
-        let _ = wv.close();
-    }
+    close_tab_webview(app, tab_id);
     state.media.clear_tab(tab_id);
 
     if closed_in_wf_view {
@@ -4551,9 +4710,7 @@ async fn detach_tab_to_window(
         state.hdr.restore();
         destroy_mpv_in_background(&app);
     }
-    if let Some(wv) = app.get_webview(&webview_label(&tab_id)) {
-        let _ = wv.close();
-    }
+    close_tab_webview(&app, &tab_id);
     state.media.clear_tab(&tab_id);
     state
         .tp_bridge
@@ -4753,6 +4910,7 @@ async fn detach_tab_to_window(
         focus_tx: state.focus_tx.clone(),
     };
     attach_tab_webview_hooks(&app, &content_label, &content_wv, hook_svc);
+    file_downloads::attach(&app, &content_label, &content_wv);
 
     let app_evt = app.clone();
     let wl_evt = win_label.clone();
@@ -5331,8 +5489,45 @@ async fn install_ytdlp(
 #[tauri::command]
 fn cancel_download(app: AppHandle, state: tauri::State<'_, AppState>, job_id: String) -> Result<(), String> {
     state.media.cancel_job(&job_id)?;
+    file_downloads::cancel(&app, &job_id);
     emit_downloads(&app);
     Ok(())
+}
+
+#[tauri::command]
+fn pause_download(app: AppHandle, job_id: String) {
+    file_downloads::pause(&app, &job_id);
+}
+
+/// Show the engine's Keep/Delete warning for a program, in the tab it came from.
+#[tauri::command]
+async fn confirm_download(app: AppHandle, state: tauri::State<'_, AppState>, job_id: String) -> Result<(), String> {
+    let tab = state.media.list_jobs().into_iter().find(|j| j.id == job_id).and_then(|j| j.tab_id);
+    if let Some(tab) = tab {
+        if !tab_is_shown(&app, &tab) {
+            activate_tab_internal(&app, &tab)?;
+            emit_browser_state(&app);
+            tokio::time::sleep(std::time::Duration::from_millis(400)).await;
+        }
+    }
+    file_downloads::show_warning_for(&app, &job_id);
+    Ok(())
+}
+
+#[tauri::command]
+fn resume_download(app: AppHandle, job_id: String) {
+    file_downloads::resume(&app, &job_id);
+}
+
+#[tauri::command]
+fn open_downloaded_file(app: AppHandle, state: tauri::State<'_, AppState>, job_id: String) -> Result<(), String> {
+    let job = state
+        .media
+        .list_jobs()
+        .into_iter()
+        .find(|j| j.id == job_id && j.status == "completed")
+        .ok_or_else(|| "This download is not finished.".to_string())?;
+    file_downloads::open_file(&app, std::path::Path::new(&job.output_path))
 }
 
 #[tauri::command]
@@ -5344,6 +5539,11 @@ fn stop_and_save_download(app: AppHandle, state: tauri::State<'_, AppState>, job
 
 #[tauri::command]
 fn clear_finished_downloads(app: AppHandle, state: tauri::State<'_, AppState>) {
+    for j in state.media.list_jobs() {
+        if j.is_file && j.can_resume && j.status == "failed" {
+            file_downloads::cancel(&app, &j.id);
+        }
+    }
     state.media.clear_finished_jobs();
     emit_downloads(&app);
 }
@@ -5365,8 +5565,10 @@ fn open_download_folder(state: tauri::State<'_, AppState>, job_id: Option<String
     {
         let p = PathBuf::from(&target);
         if p.is_file() {
+            // Explorer wants only the path quoted, not the whole argument.
+            use std::os::windows::process::CommandExt;
             let _ = std::process::Command::new("explorer")
-                .arg(format!("/select,{}", p.display()))
+                .raw_arg(format!("/select,\"{}\"", p.display()))
                 .spawn();
         } else {
             let _ = std::process::Command::new("explorer")
@@ -7272,6 +7474,10 @@ pub fn run() {
             install_ytdlp,
             cancel_download,
             stop_and_save_download,
+            pause_download,
+            resume_download,
+            confirm_download,
+            open_downloaded_file,
             open_download_folder,
             play_media_in_libmpv,
             clear_finished_downloads,

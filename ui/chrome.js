@@ -6,6 +6,7 @@
   let mediaCounts = {};
   let bwMatchCount = 0;
   let activeDlCount = 0;
+  let dlDoneUnseen = false; // something finished since the list was last opened
 
   // Split layouts a group can show its tabs in.
   const LAYOUTS = {
@@ -1013,8 +1014,7 @@
     $('badgeTp').classList.toggle('hidden', !anyDirty);
 
     const dlBadge = $('badgeDl');
-    dlBadge.textContent = String(activeDlCount);
-    dlBadge.classList.toggle('hidden', activeDlCount === 0);
+    paintDlBadge(dlBadge);
   }
 
   async function refreshAuxBadges() {
@@ -1029,7 +1029,7 @@
     try {
       const jobs = await invoke('get_downloads');
       activeDlCount = Array.isArray(jobs)
-        ? jobs.filter((j) => ['downloading', 'muxing', 'waiting', 'queued'].includes(j.status)).length
+        ? jobs.filter((j) => ['downloading', 'muxing', 'waiting', 'queued', 'paused', 'confirm'].includes(j.status)).length
         : 0;
     } catch (_) {}
     render();
@@ -1650,7 +1650,11 @@
   $('btnHistory').onclick = () => invoke('open_history').catch(console.error);
   $('btnShield').onclick = () => invoke('set_sidebar', { open: null, panel: 'shield' });
   $('btnMedia').onclick = () => invoke('set_sidebar', { open: null, panel: 'media' });
-  $('btnDownloads').onclick = () => invoke('set_sidebar', { open: null, panel: 'media' });
+  $('btnDownloads').onclick = () => {
+    dlDoneUnseen = false;
+    renderToolBadges();
+    invoke('set_sidebar', { open: null, panel: 'media' });
+  };
   $('btnBitwarden').onclick = () => invoke('set_sidebar', { open: null, panel: 'bitwarden' });
   $('btnTabPaladin').onclick = () => invoke('toggle_tp_panel', { open: null });
   $('btnTabPaladin').oncontextmenu = (e) => {
@@ -1709,6 +1713,11 @@
       });
   }
 
+  function paintDlBadge(badge) {
+    badge.textContent = activeDlCount ? String(activeDlCount) : '✓';
+    badge.classList.toggle('hidden', activeDlCount === 0 && !dlDoneUnseen);
+  }
+
   function renderToolBadges() {
     loadToolIcons();
     const act = activeTab();
@@ -1717,8 +1726,7 @@
     mediaBadge.textContent = String(mCount);
     mediaBadge.classList.toggle('hidden', mCount === 0);
     const dlBadge = $('badgeDl');
-    dlBadge.textContent = String(activeDlCount);
-    dlBadge.classList.toggle('hidden', activeDlCount === 0);
+    paintDlBadge(dlBadge);
   }
 
   listen('media:updated', (evt) => {
@@ -1728,11 +1736,24 @@
     }
   });
 
+  let knownDone = new Set();
   listen('downloads:updated', (evt) => {
     const jobs = evt.payload || [];
-    const n = jobs.filter((j) => ['downloading', 'muxing', 'waiting', 'queued'].includes(j.status)).length;
-    if (n !== activeDlCount) {
+    const n = jobs.filter((j) => ['downloading', 'muxing', 'waiting', 'queued', 'paused', 'confirm'].includes(j.status)).length;
+    const listOpen = browserState && browserState.sidebarOpen && browserState.sidebarPanel === 'media';
+    const done = new Set(jobs.filter((j) => j.status === 'completed').map((j) => j.id));
+    const fresh = knownDone && [...done].some((id) => !knownDone.has(id));
+    knownDone = done;
+    const unseen = !listOpen && done.size > 0 && (dlDoneUnseen || Boolean(fresh));
+    if (n > activeDlCount) {
+      $('btnDownloads').animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.35)' }, { transform: 'scale(1)' }],
+        { duration: 380, iterations: 2 },
+      );
+    }
+    if (n !== activeDlCount || unseen !== dlDoneUnseen) {
       activeDlCount = n;
+      dlDoneUnseen = unseen;
       renderToolBadges();
     }
   });
