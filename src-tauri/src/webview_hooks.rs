@@ -275,6 +275,39 @@ mod imp {
                                 list.push(("lock", if locked { "Unlock this pane's size" } else { "Lock this pane's size" }));
                                 list.push(("more", "More for this pane\u{2026}"));
                             }
+                            // What "Save page" and "Save link" would save: (address, title).
+                            let mut page = (String::new(), String::new());
+                            let mut link = (String::new(), String::new());
+                            if crate::tabpaladin_ready(&app_menu) {
+                                let mut text = PWSTR::null();
+                                if let Some(core) = &sender {
+                                    if core.Source(&mut text).is_ok() {
+                                        page.0 = take_pwstr(text);
+                                    }
+                                    text = PWSTR::null();
+                                    if core.DocumentTitle(&mut text).is_ok() {
+                                        page.1 = take_pwstr(text);
+                                    }
+                                }
+                                if let Ok(target) = args.ContextMenuTarget() {
+                                    let mut has = BOOL(0);
+                                    text = PWSTR::null();
+                                    if target.HasLinkUri(&mut has).is_ok() && has.as_bool() && target.LinkUri(&mut text).is_ok() {
+                                        link.0 = take_pwstr(text);
+                                    }
+                                    text = PWSTR::null();
+                                    if target.HasLinkText(&mut has).is_ok() && has.as_bool() && target.LinkText(&mut text).is_ok() {
+                                        link.1 = take_pwstr(text).trim().to_string();
+                                    }
+                                }
+                                let web = |u: &str| u.starts_with("http://") || u.starts_with("https://");
+                                if web(&page.0) {
+                                    list.push(("save-page", "Save page to TabPaladin\u{2026}"));
+                                }
+                                if web(&link.0) {
+                                    list.push(("save-link", "Save link to TabPaladin\u{2026}"));
+                                }
+                            }
                             let mut at = 0u32;
                             for (action, label) in list {
                                 let item: ICoreWebView2ContextMenuItem = env9.CreateContextMenuItem(
@@ -284,8 +317,16 @@ mod imp {
                                 )?;
                                 let app_pick = app_menu.clone();
                                 let tid_pick = tid_menu.clone();
+                                let save = match action {
+                                    "save-page" => Some(page.clone()),
+                                    "save-link" => Some(link.clone()),
+                                    _ => None,
+                                };
                                 let picked = webview2_com::CustomItemSelectedEventHandler::create(Box::new(move |_, _| {
-                                    crate::page_menu_pick(&app_pick, &tid_pick, action);
+                                    match &save {
+                                        Some((url, title)) => crate::page_menu_save(&app_pick, url.clone(), title.clone()),
+                                        None => crate::page_menu_pick(&app_pick, &tid_pick, action),
+                                    }
                                     Ok(())
                                 }));
                                 let mut token: i64 = 0;

@@ -47,6 +47,7 @@ The media button counts the videos on the page. Pick the best quality or only th
 - **Video player:** mpv, with HDR.
 - **Live-stream recorder.**
 - **Ad and popup blocking.**
+- **Link lockers:** Linkvertise and Lootlabs pages are done for you and the link opens. A human check stays yours. Switch it off in the Shield panel.
 - **Bitwarden** vault panel.
 - **History** of the pages you visited.
 

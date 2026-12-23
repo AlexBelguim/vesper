@@ -144,6 +144,39 @@
   }
 })();
 
+// A resize must not start what was paused: players such as YouTube Shorts press
+// play again when the window is restored, maximized or snapped.
+(function () {
+  'use strict';
+  try {
+    if (window.__vesperStayPaused) return;
+    window.__vesperStayPaused = true;
+    var seen = [];
+    var quietUntil = 0;
+    var inputAt = 0;
+    var input = function (e) { if (e.isTrusted) inputAt = Date.now(); };
+    window.addEventListener('pointerdown', input, true);
+    window.addEventListener('keydown', input, true);
+    window.addEventListener('resize', function () {
+      seen = seen.filter(function (m) { return m.isConnected; });
+      // Only when something here has played and all of it is paused now.
+      if (seen.length && seen.every(function (m) { return m.paused; })) {
+        quietUntil = Date.now() + 1500;
+      }
+    }, true);
+    document.addEventListener('play', function (e) {
+      var m = e.target;
+      if (!m || typeof m.pause !== 'function') return;
+      // A click or key press in the page means the user asked for it.
+      if (Date.now() < quietUntil && Date.now() - inputAt > 1000) {
+        try { m.pause(); } catch (_) {}
+        return;
+      }
+      if (seen.indexOf(m) < 0) seen.push(m);
+    }, true);
+  } catch (_) {}
+})();
+
 // Slim scrollbars in every page and frame, so narrow split panes lose less room.
 (function () {
   try {

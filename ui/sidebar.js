@@ -839,6 +839,8 @@
     browserConfig = await invoke('get_browser_config');
     $('abGlobalToggle').checked = adblockStats.enabled;
     $('pbGlobalToggle').checked = adblockStats.popupBlockerEnabled;
+    $('skipLockersToggle').checked = browserConfig.skipLinkLockers !== false;
+    $('rentryTabsToggle').checked = browserConfig.rentryNoNewTabs !== false;
     $('abStatsMeta').textContent = `${adblockStats.listCount} lists · ${adblockStats.totalBlockedAds} ads & ${adblockStats.totalBlockedPopups} popups blocked`;
 
     const host = activeHost();
@@ -871,6 +873,8 @@
   }
 
   $('abGlobalToggle').onchange = (e) => invoke('adblock_toggle_global', { enabled: e.target.checked }).then(refreshShield);
+  $('skipLockersToggle').onchange = (e) => invoke('set_browser_config', { patch: { skipLinkLockers: e.target.checked } }).then(refreshShield);
+  $('rentryTabsToggle').onchange = (e) => invoke('set_browser_config', { patch: { rentryNoNewTabs: e.target.checked } }).then(refreshShield);
   $('pbGlobalToggle').onchange = (e) => invoke('popup_toggle_global', { enabled: e.target.checked }).then(refreshShield);
   $('abUpdateBtn').onclick = async () => {
     $('abUpdateBtn').disabled = true;

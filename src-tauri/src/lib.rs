@@ -61,6 +61,66 @@ const DETACHED_CHROME_HEIGHT: f64 = 38.0;
 const SIDEBAR_WIDTH: f64 = 368.0;
 const RAIL_WIDTH: f64 = 46.0;
 const TP_CONTENT_SCRIPTS_JS: &str = include_str!("tp_content_scripts.js");
+const LINK_SKIPS_JS: &str = include_str!("link_skips.js");
+
+/// The link-locker script with the switches of the Shield panel filled in.
+/// A tab keeps the ones it was opened with.
+fn link_skips_js(app: &AppHandle) -> String {
+    let (lockers, tabs) = app
+        .state::<AppState>()
+        .config
+        .lock()
+        .map(|c| (c.skip_link_lockers, c.rentry_no_new_tabs))
+        .unwrap_or((true, true));
+    LINK_SKIPS_JS.replacen(
+        "{ lockers: true, noNewTabs: true }",
+        &format!("{{ lockers: {lockers}, noNewTabs: {tabs} }}"),
+        1,
+    )
+}
+
+/// A sign-in window a page opens ("Continue with Google"): it has to stay a real popup, linked to
+/// the page that opened it, which waits for it to report back and close. As a tab, or blocked,
+/// the page only says it could not open its popup.
+fn is_sign_in_popup(url: &url::Url) -> bool {
+    const HOSTS: &[&str] = &[
+        "accounts.google.com",
+        "appleid.apple.com",
+        "login.microsoftonline.com",
+        "login.live.com",
+        "github.com",
+        "www.facebook.com",
+        "m.facebook.com",
+        "discord.com",
+        "x.com",
+        "twitter.com",
+        "api.twitter.com",
+        "accounts.spotify.com",
+        "id.twitch.tv",
+        "login.yahoo.com",
+        "steamcommunity.com",
+        "www.linkedin.com",
+        "www.tiktok.com",
+    ];
+    const SIGN_IN_HOSTS: &[&str] = &["firebaseapp.com", "auth0.com", "okta.com", "clerk.accounts.dev"];
+    const PATHS: &[&str] = &["/__/auth/handler", "/oauth", "/o/oauth2", "/authorize", "/signin", "/sign-in", "/login", "/sso", "/dialog/oauth", "/openid"];
+    let Some(host) = url.host_str().map(|h| h.to_ascii_lowercase()) else {
+        return false;
+    };
+    let path = url.path().to_ascii_lowercase();
+    let on_path = PATHS.iter().any(|p| path.starts_with(p) || path.contains(&format!("{p}/")) || path.ends_with(p));
+    if SIGN_IN_HOSTS.iter().any(|h| host == *h || host.ends_with(&format!(".{h}"))) {
+        return true;
+    }
+    match host.as_str() {
+        // Their whole sites are sign-in pages.
+        "accounts.google.com" | "appleid.apple.com" | "login.microsoftonline.com" | "login.live.com"
+        | "accounts.spotify.com" | "id.twitch.tv" | "login.yahoo.com" => true,
+        h if HOSTS.contains(&h) => on_path,
+        _ => false,
+    }
+}
+
 const VESPER_MEDIA_JS: &str = include_str!("vesper_media.js");
 
 #[cfg(target_os = "windows")]
@@ -1032,6 +1092,11 @@ fn sync_visible(app: &AppHandle) {
 }
 
 fn relayout(app: &AppHandle) {
+    // A minimized window has no size. Laying out anyway squeezed the pages to
+    // the minimum, and YouTube Shorts answers a resize by pressing play.
+    if app.get_window("main").and_then(|w| w.is_minimized().ok()).unwrap_or(false) {
+        return;
+    }
     let Some(m) = compute_physical_layout(app) else {
         return;
     };
@@ -1599,6 +1664,7 @@ fn spawn_tab_webview(
         .background_color(Color(13, 16, 22, 255))
         .initialization_script(CONTENT_TAB_INIT_JS)
         .initialization_script(TP_CONTENT_SCRIPTS_JS)
+        .initialization_script(link_skips_js(&app))
         .initialization_script_for_all_frames(VESPER_MEDIA_JS)
         // Ctrl+scroll and Ctrl +/- zoom the page, each tab (and pane) by itself.
         .zoom_hotkeys_enabled(true)
@@ -1702,6 +1768,9 @@ fn spawn_tab_webview(
             let u_str = target_url.to_string();
             if !matches!(target_url.scheme(), "http" | "https") {
                 return NewWindowResponse::Deny;
+            }
+            if is_sign_in_popup(&target_url) {
+                return NewWindowResponse::Allow;
             }
             let state = app_popup.state::<AppState>();
             let is_stack = {
@@ -2398,6 +2467,12 @@ fn set_browser_config(
         }
         if let Some(v) = patch.get("autoPauseBackground").and_then(|v| v.as_bool()) {
             cfg.auto_pause_background = v;
+        }
+        if let Some(v) = patch.get("skipLinkLockers").and_then(|v| v.as_bool()) {
+            cfg.skip_link_lockers = v;
+        }
+        if let Some(v) = patch.get("rentryNoNewTabs").and_then(|v| v.as_bool()) {
+            cfg.rentry_no_new_tabs = v;
         }
         if let Some(v) = patch.get("idlePauseMinutes").and_then(|v| v.as_u64()) {
             cfg.idle_pause_minutes = v.min(1440) as u32;
@@ -3674,6 +3749,26 @@ pub(crate) fn page_menu_info(app: &AppHandle, tab_id: &str) -> (bool, bool, bool
     }
 }
 
+/// Whether there is a TabPaladin to save a page or a link to.
+pub(crate) fn tabpaladin_ready(app: &AppHandle) -> bool {
+    app.state::<AppState>()
+        .config
+        .lock()
+        .map(|c| !c.active_tabpaladin_url().trim().is_empty())
+        .unwrap_or(false)
+}
+
+/// "Save page / Save link to TabPaladin" from the page's right-click menu.
+pub(crate) fn page_menu_save(app: &AppHandle, url: String, title: String) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let state = app.state::<AppState>();
+        if let Err(e) = tp_open_save(app.clone(), state, url, Some(title)).await {
+            eprintln!("[tabpaladin] save from the menu: {e}");
+        }
+    });
+}
+
 /// An entry Vesper added to the page's right-click menu was chosen.
 pub(crate) fn page_menu_pick(app: &AppHandle, tab_id: &str, action: &str) {
     let app = app.clone();
@@ -4809,6 +4904,7 @@ async fn detach_tab_to_window(
         .background_color(Color(13, 16, 22, 255))
         .initialization_script(CONTENT_TAB_INIT_JS)
         .initialization_script(TP_CONTENT_SCRIPTS_JS)
+        .initialization_script(link_skips_js(&app))
         .initialization_script_for_all_frames(VESPER_MEDIA_JS)
         // Ctrl+scroll and Ctrl +/- zoom the page, each tab (and pane) by itself.
         .zoom_hotkeys_enabled(true)
@@ -4867,6 +4963,9 @@ async fn detach_tab_to_window(
             }
         })
         .on_new_window(move |target_url, _features| {
+            if is_sign_in_popup(&target_url) {
+                return NewWindowResponse::Allow;
+            }
             if matches!(target_url.scheme(), "http" | "https") {
                 let u_str = target_url.to_string();
                 let st = app_popup.state::<AppState>();
@@ -4922,6 +5021,10 @@ async fn detach_tab_to_window(
                 let Some(w) = app_c.get_window(&wl_c) else {
                     return;
                 };
+                // Minimized: leave the page at its size (see `relayout`).
+                if w.is_minimized().unwrap_or(false) {
+                    return;
+                }
                 let sc = w.scale_factor().unwrap_or(1.0).max(0.5);
                 let sz = w.inner_size().unwrap_or(PhysicalSize::new(1180, 760));
                 let ww = sz.width.max(320);
@@ -7548,4 +7651,31 @@ pub fn run() {
                 persist_session_now(app_handle);
             }
         });
+}
+
+#[cfg(test)]
+mod sign_in_popup_tests {
+    use super::is_sign_in_popup;
+
+    #[test]
+    fn sign_in_popups_are_known_and_others_are_not() {
+        let yes = |u: &str| is_sign_in_popup(&url::Url::parse(u).unwrap());
+        for u in [
+            "https://accounts.google.com/o/oauth2/v2/auth?client_id=x",
+            "https://kling-ai.firebaseapp.com/__/auth/handler?apiKey=x",
+            "https://appleid.apple.com/auth/authorize?x",
+            "https://github.com/login/oauth/authorize?x",
+            "https://www.facebook.com/v19.0/dialog/oauth?x",
+            "https://discord.com/oauth2/authorize?x",
+            "https://example.com/oauth/authorize",
+        ] {
+            assert!(!u.contains("example.com") || !yes(u), "{u}");
+            if !u.contains("example.com") {
+                assert!(yes(u), "{u}");
+            }
+        }
+        for u in ["https://github.com/someone", "https://www.facebook.com/ads", "https://adserver.example/popunder", "https://x.com/home"] {
+            assert!(!yes(u), "{u}");
+        }
+    }
 }

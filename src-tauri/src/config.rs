@@ -73,6 +73,12 @@ pub struct BrowserConfig {
     pub popup_blocker_enabled: bool,
     #[serde(default)]
     pub popup_allowlist: Vec<String>,
+    /// Do the steps of Linkvertise and Lootlabs link pages and open the link.
+    #[serde(default = "default_true")]
+    pub skip_link_lockers: bool,
+    /// Keep rentry.co pages from opening ad tabs.
+    #[serde(default = "default_true")]
+    pub rentry_no_new_tabs: bool,
     #[serde(default = "default_idle_unload")]
     pub idle_unload_minutes: u32,
     /// Pause and mute tabs that are not the one in view.
@@ -156,6 +162,8 @@ impl Default for BrowserConfig {
             adblock_allowlist: Vec::new(),
             popup_blocker_enabled: true,
             popup_allowlist: Vec::new(),
+            skip_link_lockers: true,
+            rentry_no_new_tabs: true,
             idle_unload_minutes: 10,
             auto_pause_background: true,
             split_thin_borders: false,
