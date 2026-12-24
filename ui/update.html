@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Vesper update</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #0d1016; color: #e8ebf2; font: 14px/1.5 "Segoe UI", sans-serif; }
+    body { display: flex; flex-direction: column; box-sizing: border-box; padding: 18px 20px; gap: 12px; }
+    h1 { margin: 0; font-size: 18px; }
+    h2 { margin: 12px 0 4px; font-size: 14px; }
+    ul { margin: 0; padding-left: 18px; }
+    #notes { flex: 1; overflow: auto; }
+    #status { color: #ffb86b; min-height: 21px; }
+    .row { display: flex; justify-content: flex-end; gap: 8px; }
+    button { font: inherit; padding: 7px 16px; border-radius: 9px; border: 1px solid #39414f; background: transparent; color: inherit; cursor: pointer; }
+    button.main { background: #e8ebf2; border-color: #e8ebf2; color: #0d1016; font-weight: 600; }
+    button:disabled { opacity: 0.55; cursor: default; }
+  </style>
+</head>
+<body>
+  <h1 id="title">Update</h1>
+  <div id="notes"></div>
+  <div id="status"></div>
+  <div class="row">
+    <button id="later">Later</button>
+    <button id="install" class="main">Install and restart</button>
+  </div>
+  <script src="update.js"></script>
+</body>
+</html>

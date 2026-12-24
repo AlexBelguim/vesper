@@ -1055,3 +1055,7 @@ html, body {
   border-color: rgba(52, 211, 153, 0.7);
   opacity: 1;
 }
+
+/* "Update to x.y.z": only there when a newer release is out. */
+.tool-btn.update-btn { width: auto; padding: 0 10px; font-size: 12px; font-weight: 600; white-space: nowrap; border: 1px solid currentColor; }
+.tool-btn.update-btn.hidden { display: none; }

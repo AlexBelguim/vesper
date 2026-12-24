@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-update-show"
+description = "Enables the update_show command without any pre-configured scope."
+commands.allow = ["update_show"]
+
+[[permission]]
+identifier = "deny-update-show"
+description = "Denies the update_show command without any pre-configured scope."
+commands.deny = ["update_show"]

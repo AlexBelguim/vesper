@@ -18,6 +18,7 @@ static CLOSING: AtomicBool = AtomicBool::new(false);
 use tokio::sync::mpsc;
 
 mod adblock_engine;
+mod updater;
 mod bitwarden;
 mod config;
 mod file_downloads;
@@ -6974,8 +6975,11 @@ fn bitwarden_generate_password(
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
-        .plugin(tauri_plugin_libmpv::init())
+    let mut builder = tauri::Builder::default().plugin(tauri_plugin_libmpv::init());
+    if config::PUBLIC {
+        builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    }
+    builder
         .on_menu_event(|app, event| {
             let id = event.id().as_ref().to_string();
             if id.starts_with("split-") {
@@ -7511,6 +7515,10 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updater::update_check,
+            updater::update_install,
+            updater::update_info,
+            updater::update_show,
             get_browser_state,
             get_browser_config,
             set_browser_config,

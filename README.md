@@ -50,6 +50,7 @@ The media button counts the videos on the page. Pick the best quality or only th
 - **Link lockers:** Linkvertise and Lootlabs pages are done for you and the link opens. A human check stays yours. Switch it off in the Shield panel.
 - **Bitwarden** vault panel.
 - **History** of the pages you visited.
+- **Updates itself** from the releases here: an "Update" button appears in the toolbar, and one click installs it.
 
 ## Installing
 

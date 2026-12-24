@@ -1,6 +1,6 @@
 [package]
 name = "vesper"
-version = "0.2.0"
+version = "0.3.0"
 description = "Vesper — fast desktop browser with native libmpv/HDR playback, adblock-rust, Bitwarden vault, and media downloader"
 authors = ["Vesper"]
 license = "GPL-3.0-only"
@@ -22,6 +22,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 tauri = { version = "2", features = ["unstable"] }
 tauri-plugin-libmpv = "0.3.2"
+tauri-plugin-updater = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"

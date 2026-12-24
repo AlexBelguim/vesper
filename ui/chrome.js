@@ -1621,6 +1621,15 @@
     $('btnWinMax').textContent = evt.payload ? '❐' : '▢';
   });
 
+  // A newer release of the public edition (never offered to the author's own).
+  const checkUpdate = () => invoke('update_check').then((v) => {
+    $('btnUpdate').textContent = v ? `Update to ${v}` : '';
+    $('btnUpdate').classList.toggle('hidden', !v);
+  }).catch((e) => console.warn('update check:', e));
+  $('btnUpdate').onclick = () => invoke('update_show').catch(console.error);
+  setTimeout(checkUpdate, 8000);
+  setInterval(checkUpdate, 6 * 3600 * 1000);
+
   $('btnNewTab').onclick = () => invoke('create_tab', { url: null, groupId: null, lazy: false });
   $('btnReopenTab').onclick = () => invoke('reopen_closed_tab');
   $('btnSidebar').onclick = () => invoke('set_sidebar', { open: null, panel: null });

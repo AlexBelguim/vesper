@@ -1,6 +1,10 @@
 fn main() {
     let attributes = tauri_build::Attributes::new().app_manifest(
         tauri_build::AppManifest::new().commands(&[
+            "update_check",
+            "update_install",
+            "update_info",
+            "update_show",
             "get_browser_state",
             "get_browser_config",
             "set_browser_config",
