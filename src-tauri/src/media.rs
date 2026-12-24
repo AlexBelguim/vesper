@@ -2153,11 +2153,15 @@ async fn run_http_download<F: Fn()>(
                             last_emit = std::time::Instant::now();
                             let elapsed = started.elapsed().as_secs_f64().max(0.05);
                             let rate = downloaded as f64 / elapsed;
-                            let mut jobs = svc.jobs.lock().unwrap_or_else(|e| e.into_inner());
-                            if let Some(j) = jobs.iter_mut().find(|j| j.id == job_id) {
-                                j.downloaded_bytes = downloaded;
-                                j.progress_pct = j.total_bytes.filter(|t| *t > 0).map(|t| ((downloaded as f64 / t as f64) * 100.0).min(100.0));
-                                j.speed_text = format_speed(rate);
+                            // Its own block: `on_update` reads the job list, and doing that
+                            // while still holding it froze the download, then the window.
+                            {
+                                let mut jobs = svc.jobs.lock().unwrap_or_else(|e| e.into_inner());
+                                if let Some(j) = jobs.iter_mut().find(|j| j.id == job_id) {
+                                    j.downloaded_bytes = downloaded;
+                                    j.progress_pct = j.total_bytes.filter(|t| *t > 0).map(|t| ((downloaded as f64 / t as f64) * 100.0).min(100.0));
+                                    j.speed_text = format_speed(rate);
+                                }
                             }
                             on_update();
                         }
