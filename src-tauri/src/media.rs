@@ -257,6 +257,9 @@ pub struct DetectedMedia {
     pub is_master: bool,
     pub is_live: bool,
     pub resolution_hint: Option<String>,
+    /// Length of the video, when its playlist says.
+    #[serde(default)]
+    pub duration_secs: Option<f64>,
     pub detected_at_ms: i64,
 }
 
@@ -286,6 +289,7 @@ pub struct HlsProbeResult {
     pub variants: Vec<MediaVariant>,
     pub is_master: bool,
     pub is_live: bool,
+    pub duration_secs: Option<f64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -353,6 +357,8 @@ pub struct MediaCandidate {
     pub size_bytes: Option<u64>,
     pub headers: HashMap<String, String>,
     pub manifest_body: Option<String>,
+    /// The user pointed at it on the page: listed even where it would be folded into a playlist.
+    pub by_hand: bool,
 }
 
 pub struct MediaService {
@@ -396,6 +402,14 @@ impl MediaService {
     pub fn clear_tab(&self, tab_id: &str) {
         let mut guard = self.detected_by_tab.lock().unwrap_or_else(|e| e.into_inner());
         guard.remove(tab_id);
+    }
+
+    /// Whether the tab's list already has this address, as a video or as one of its qualities.
+    pub fn knows_url(&self, tab_id: &str, url: &str) -> bool {
+        let norm = normalize_media_url(url);
+        self.list_for_tab(tab_id).iter().any(|m| {
+            normalize_media_url(&m.url) == norm || m.variants.iter().any(|v| normalize_media_url(&v.url) == norm)
+        })
     }
 
     pub fn list_for_tab(&self, tab_id: &str) -> Vec<DetectedMedia> {
@@ -576,7 +590,7 @@ impl MediaService {
             }
         }
         if let Some(m_idx) = matched_master_idx {
-            if matches!(cand.media_kind.as_str(), "hls" | "video" | "audio") && !is_master_hint {
+            if !cand.by_hand && matches!(cand.media_kind.as_str(), "hls" | "video" | "audio") && !is_master_hint {
                 if inline_probe.as_ref().is_some_and(|p| p.is_live) {
                     list[m_idx].is_live = true;
                 }
@@ -594,7 +608,7 @@ impl MediaService {
             return None;
         }
 
-        if list.len() >= 12 {
+        if list.len() >= 40 {
             if let Some(evict_idx) = list.iter().position(|m| !m.is_master) {
                 list.remove(evict_idx);
             } else {
@@ -616,6 +630,7 @@ impl MediaService {
             is_master: is_master_hint,
             is_live: false,
             resolution_hint: None,
+            duration_secs: None,
             detected_at_ms: chrono::Utc::now().timestamp_millis(),
         };
         if let Some(probe) = inline_probe {
@@ -1187,6 +1202,7 @@ fn existing_id_fallback(list: &[DetectedMedia], norm: &str) -> String {
 }
 
 fn apply_probe_to_media(item: &mut DetectedMedia, probe: HlsProbeResult) {
+    item.duration_secs = probe.duration_secs.or(item.duration_secs);
     item.is_master = item.is_master || probe.is_master;
     item.is_live = item.is_live || probe.is_live;
     if !probe.variants.is_empty() {
@@ -1386,11 +1402,26 @@ pub fn parse_hls_body_into_probe(url: &str, body: &str) -> HlsProbeResult {
     } else {
         body.contains("#EXTM3U") && !body.contains("#EXT-X-ENDLIST")
     };
+    let duration_secs = if is_master || is_live { None } else { playlist_seconds(body) };
     HlsProbeResult {
         variants,
         is_master,
         is_live,
+        duration_secs,
     }
+}
+
+/// The length of a finished media playlist: its segments added up.
+fn playlist_seconds(body: &str) -> Option<f64> {
+    if !body.contains("#EXT-X-ENDLIST") {
+        return None;
+    }
+    let total: f64 = body
+        .lines()
+        .filter_map(|l| l.trim().strip_prefix("#EXTINF:"))
+        .filter_map(|l| l.split(',').next()?.trim().parse::<f64>().ok())
+        .sum();
+    (total > 0.0).then_some(total)
 }
 
 pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) -> HlsProbeResult {
@@ -1402,6 +1433,7 @@ pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) ->
             variants: Vec::new(),
             is_master: false,
             is_live: false,
+            duration_secs: None,
         };
     };
     let mut req = client.get(url);
@@ -1418,6 +1450,7 @@ pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) ->
             variants: Vec::new(),
             is_master: false,
             is_live: false,
+            duration_secs: None,
         };
     };
     if !resp.status().is_success() {
@@ -1425,6 +1458,7 @@ pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) ->
             variants: Vec::new(),
             is_master: false,
             is_live: false,
+            duration_secs: None,
         };
     }
     let Ok(text) = resp.text().await else {
@@ -1432,6 +1466,7 @@ pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) ->
             variants: Vec::new(),
             is_master: false,
             is_live: false,
+            duration_secs: None,
         };
     };
     let mut probe = parse_hls_body_into_probe(url, &text);
@@ -1454,6 +1489,7 @@ pub async fn probe_hls_playlist(url: &str, headers: &HashMap<String, String>) ->
                         if vtext.contains("#EXTM3U") && !vtext.contains("#EXT-X-ENDLIST") {
                             probe.is_live = true;
                         }
+                        probe.duration_secs = playlist_seconds(&vtext);
                     }
                 }
             }
@@ -2462,6 +2498,37 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_video_picked_by_hand_is_listed_beside_a_master_playlist() {
+        let svc = MediaService::new();
+        let cand = |url: &str, kind: &str, body: Option<&str>, by_hand: bool| MediaCandidate {
+            tab_id: "t1".into(),
+            url: url.into(),
+            page_title: "Stream".into(),
+            media_kind: kind.into(),
+            content_type: String::new(),
+            size_bytes: None,
+            headers: HashMap::new(),
+            manifest_body: body.map(str::to_string),
+            by_hand,
+        };
+        let master = "#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=700000,RESOLUTION=640x360\nlow.m3u8\n";
+        svc.record_candidate(cand("https://cdn.example.com/master.m3u8", "hls", Some(master), false));
+        let preview = "https://cdn.example.com/preview.mp4";
+        assert!(svc.record_candidate(cand(preview, "video", None, false)).is_none());
+        assert!(svc.record_candidate(cand(preview, "video", None, true)).is_some());
+        assert!(svc.knows_url("t1", preview));
+    }
+
+    #[test]
+    fn finished_playlists_have_a_length() {
+        let url = "https://cdn.example.com/v.m3u8";
+        let body = "#EXTM3U\n#EXTINF:6.0,\na.ts\n#EXTINF:4.5,\nb.ts\n#EXT-X-ENDLIST\n";
+        assert_eq!(parse_hls_body_into_probe(url, body).duration_secs, Some(10.5));
+        let live = "#EXTM3U\n#EXTINF:6.0,\na.ts\n";
+        assert_eq!(parse_hls_body_into_probe(url, live).duration_secs, None);
+    }
+
+    #[test]
     fn free_names_skip_files_on_disk_and_running_downloads() {
         let dir = std::env::temp_dir().join(format!("vesper-names-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -2512,6 +2579,7 @@ mod tests {
                 size_bytes: None,
                 headers: HashMap::new(),
                 manifest_body: None,
+                by_hand: false,
             })
             .expect("master added");
 
@@ -2528,6 +2596,7 @@ mod tests {
                 }],
                 is_master: true,
                 is_live: false,
+                duration_secs: None,
             },
         );
 
@@ -2540,6 +2609,7 @@ mod tests {
             size_bytes: None,
             headers: HashMap::new(),
             manifest_body: None,
+            by_hand: false,
         });
         assert!(dup.is_none());
         assert_eq!(svc.list_for_tab("t1").len(), 1);
@@ -2566,6 +2636,7 @@ chunklist_1_video.m3u8
                 size_bytes: None,
                 headers: HashMap::new(),
                 manifest_body: Some(m3u8.into()),
+                by_hand: false,
             })
             .expect("master added");
 
@@ -2594,6 +2665,7 @@ chunklist_1_video.m3u8
                     size_bytes: None,
                     headers: HashMap::new(),
                     manifest_body: None,
+                    by_hand: false,
                 })
                 .is_none());
         }

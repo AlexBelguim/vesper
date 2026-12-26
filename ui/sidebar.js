@@ -551,7 +551,7 @@
     }
 
     box.classList.remove('hidden');
-    const card = el('div', 'item-box');
+    const card = el('div', 'item-box' + (picked && picked.ytdlp ? ' picked' : ''));
     card.appendChild(el('div', 'item-title', currentProbe.title || act.title));
 
     const badges = el('div', 'media-badges');
@@ -627,6 +627,7 @@
     const act = activeTab();
     tabMedia = act ? await invoke('get_tab_media', { tabId: act.id }) : [];
     downloadJobs = await invoke('get_downloads');
+    await scanPageVideos();
     let ytdlpReady = false;
     try {
       const tools = await invoke('get_media_tools_status');
@@ -641,6 +642,103 @@
     }
   }
 
+  // The videos on the page (as the page sees them), the one picked there, and the folded ads.
+  let pageVideos = [];
+  let picked = null; // { id, sure, note }
+  let picking = false;
+  let adsOpen = false;
+  let mediaShape = '';
+  const chosenQuality = {};
+
+  // One scan at a time: a second would throw away what the first one is collecting.
+  let scanning = null;
+  function scanPageVideos() {
+    if (!scanning) scanning = doScan().finally(() => { scanning = null; });
+    return scanning;
+  }
+
+  async function doScan() {
+    const act = activeTab();
+    if (!act || !act.url || !act.url.startsWith('http')) {
+      pageVideos = [];
+      return;
+    }
+    try {
+      const videos = await invoke('scan_page_videos', { tabId: act.id });
+      if (activeTab() && activeTab().id === act.id) pageVideos = videos;
+    } catch (_) {
+      pageVideos = [];
+    }
+  }
+
+  function rankedMedia() {
+    return window.mediaRank.rankMedia(tabMedia, pageVideos, picked && picked.id);
+  }
+
+  function shapeOf(ranked) {
+    const row = (r) => [r.m.id, r.onScreen, r.why, Math.round(r.duration || 0)];
+    return JSON.stringify([ranked.shown.map(row), ranked.ads.map(row)]);
+  }
+
+  function mediaItem(row) {
+    const m = row.m;
+    const isPicked = picked && picked.id === m.id;
+    const box = el('div', 'item-box' + (isPicked ? ' picked' : ''));
+    box.appendChild(el('div', 'item-title', m.title));
+    const badges = el('div', 'media-badges');
+    if (isPicked) badges.appendChild(el('span', 'media-meta-badge', picked.sure ? 'PICKED' : 'BEST GUESS'));
+    else if (row.onScreen) badges.appendChild(el('span', 'media-meta-badge master', 'ON SCREEN'));
+    badges.appendChild(el('span', 'media-meta-badge' + (m.isMaster ? ' master' : ''), m.mediaKind.toUpperCase()));
+    if (m.isLive) badges.appendChild(el('span', 'media-meta-badge live', 'LIVE'));
+    if (m.resolutionHint && m.resolutionHint.toUpperCase() !== 'LIVE') {
+      badges.appendChild(el('span', 'media-meta-badge', m.resolutionHint));
+    }
+    if (!m.isLive && row.duration) badges.appendChild(el('span', 'media-meta-badge', formatDuration(row.duration)));
+    if (m.sizeBytes) badges.appendChild(el('span', 'media-meta-badge', `${(m.sizeBytes / (1024 * 1024)).toFixed(1)} MB`));
+    box.appendChild(badges);
+    box.appendChild(el('div', 'item-sub', (row.why ? `${row.why} · ` : '') + (m.hostLabel || m.url)));
+
+    let selectEl = null;
+    if (m.variants && m.variants.length) {
+      selectEl = document.createElement('select');
+      selectEl.className = 'input';
+      const masterOpt = document.createElement('option');
+      masterOpt.value = '';
+      masterOpt.textContent = `Best (${m.variants[0].label}) · ${m.variants.length} qualities`;
+      selectEl.appendChild(masterOpt);
+      for (const v of m.variants) {
+        const opt = document.createElement('option');
+        opt.value = v.url;
+        opt.textContent = v.label;
+        selectEl.appendChild(opt);
+      }
+      // The list is rebuilt as videos turn up; keep the quality that was chosen.
+      if (m.variants.some((v) => v.url === chosenQuality[m.id])) selectEl.value = chosenQuality[m.id];
+      selectEl.onchange = () => {
+        chosenQuality[m.id] = selectEl.value;
+      };
+      box.appendChild(selectEl);
+    }
+
+    const buttons = el('div', 'row');
+    const dlBtn = el('button', 'btn btn-primary btn-sm', m.isLive ? '● Record' : 'Download');
+    dlBtn.onclick = () => {
+      showMediaErr('');
+      const chosen = selectEl && selectEl.value ? selectEl.value : null;
+      invoke('start_media_download', { mediaId: m.id, variantUrl: chosen, customFilename: null }).catch(showMediaErr);
+    };
+    const mpvBtn = el('button', 'btn btn-cyan btn-sm', '▶ Play in libmpv');
+    mpvBtn.onclick = () => {
+      showMediaErr('');
+      const chosen = selectEl && selectEl.value ? selectEl.value : null;
+      invoke('play_media_in_libmpv', { mediaId: m.id, variantUrl: chosen }).catch(showMediaErr);
+    };
+    buttons.appendChild(dlBtn);
+    buttons.appendChild(mpvBtn);
+    box.appendChild(buttons);
+    return box;
+  }
+
   function renderMedia() {
     const listEl = $('mediaList');
     listEl.innerHTML = '';
@@ -652,60 +750,79 @@
         ? `Adaptive video formats scanned via yt-dlp on ${act.title}`
         : `Detected streams on ${act.title}`;
 
+    let note = '';
+    if (picked && picked.ytdlp) note = 'This site is downloaded through yt-dlp: choose a format below.';
+    else if (picked && picked.id === null) note = 'That video isn\'t in the list. Play it for a few seconds and pick it again, or try "yt-dlp Page".';
+    else if (picked && !picked.sure) note = 'This player hides the file address, so the marked one is a best guess.';
+    $('pickNote').textContent = note;
+    $('pickNote').classList.toggle('hidden', !note);
+
+    const ranked = rankedMedia();
+    mediaShape = shapeOf(ranked);
     if (!tabMedia.length) {
       if (!isSocialOrYt) {
         listEl.appendChild(el('p', 'muted small', 'No streams detected on this tab yet. Start playing a video or click "Scan Formats".'));
       }
       return;
     }
-    for (const m of tabMedia) {
-      const box = el('div', 'item-box');
-      box.appendChild(el('div', 'item-title', m.title));
-      const badges = el('div', 'media-badges');
-      badges.appendChild(el('span', 'media-meta-badge' + (m.isMaster ? ' master' : ''), m.mediaKind.toUpperCase()));
-      if (m.isLive) badges.appendChild(el('span', 'media-meta-badge live', 'LIVE'));
-      if (m.resolutionHint && m.resolutionHint.toUpperCase() !== 'LIVE') {
-        badges.appendChild(el('span', 'media-meta-badge', m.resolutionHint));
-      }
-      if (m.sizeBytes) badges.appendChild(el('span', 'media-meta-badge', `${(m.sizeBytes / (1024 * 1024)).toFixed(1)} MB`));
-      box.appendChild(badges);
-      box.appendChild(el('div', 'item-sub', m.hostLabel || m.url));
-
-      let selectEl = null;
-      if (m.variants && m.variants.length) {
-        selectEl = document.createElement('select');
-        selectEl.className = 'input';
-        const masterOpt = document.createElement('option');
-        masterOpt.value = '';
-        masterOpt.textContent = `Best (${m.variants[0].label}) · ${m.variants.length} qualities`;
-        selectEl.appendChild(masterOpt);
-        for (const v of m.variants) {
-          const opt = document.createElement('option');
-          opt.value = v.url;
-          opt.textContent = v.label;
-          selectEl.appendChild(opt);
-        }
-        box.appendChild(selectEl);
-      }
-
-      const row = el('div', 'row');
-      const dlBtn = el('button', 'btn btn-primary btn-sm', m.isLive ? '● Record' : 'Download');
-      dlBtn.onclick = () => {
-        showMediaErr('');
-        const chosen = selectEl && selectEl.value ? selectEl.value : null;
-        invoke('start_media_download', { mediaId: m.id, variantUrl: chosen, customFilename: null }).catch(showMediaErr);
+    for (const row of ranked.shown) listEl.appendChild(mediaItem(row));
+    if (ranked.ads.length) {
+      const count = ranked.ads.length;
+      const toggle = el('button', 'ads-toggle', `${adsOpen ? '▾' : '▸'} ${count} likely ad${count === 1 ? '' : 's'}`);
+      toggle.onclick = () => {
+        adsOpen = !adsOpen;
+        renderMedia();
       };
-      const mpvBtn = el('button', 'btn btn-cyan btn-sm', '▶ Play in libmpv');
-      mpvBtn.onclick = () => {
-        showMediaErr('');
-        const chosen = selectEl && selectEl.value ? selectEl.value : null;
-        invoke('play_media_in_libmpv', { mediaId: m.id, variantUrl: chosen }).catch(showMediaErr);
-      };
-      row.appendChild(dlBtn);
-      row.appendChild(mpvBtn);
-      box.appendChild(row);
-      listEl.appendChild(box);
+      listEl.appendChild(toggle);
+      if (adsOpen) for (const row of ranked.ads) listEl.appendChild(mediaItem(row));
     }
+  }
+
+  // What's on the page changes under the panel (a preroll ends, another video starts). Rebuild
+  // only when that changes the list, so an open quality menu isn't closed for nothing.
+  async function followPage() {
+    await scanPageVideos();
+    if (currentPanel === 'media' && shapeOf(rankedMedia()) !== mediaShape) renderMedia();
+  }
+
+  setInterval(() => {
+    if (currentPanel === 'media' && browserState && browserState.sidebarOpen && !picking) followPage();
+  }, 3000);
+
+  async function pickOnPage() {
+    const act = activeTab();
+    if (!act || !act.url || !act.url.startsWith('http')) {
+      showMediaErr('Open a web page first.');
+      return;
+    }
+    showMediaErr('');
+    picked = null;
+    picking = true;
+    let video = null;
+    let failed = null;
+    try {
+      // The panel floats over the left of the page, so it steps aside.
+      await invoke('set_sidebar', { open: false, panel: null });
+      video = await invoke('pick_page_video', { tabId: act.id });
+    } catch (e) {
+      failed = e;
+    }
+    picking = false;
+    if (!activeTab() || activeTab().id !== act.id) return;
+    const now = await invoke('get_browser_state');
+    // Opened on something else in the meantime: leave it there.
+    if (now.sidebarOpen && now.sidebarPanel !== 'media') return;
+    if (!now.sidebarOpen) await invoke('set_sidebar', { open: true, panel: 'media' });
+    await refreshMediaAndDownloads();
+    if (failed) showMediaErr(failed);
+    if (!video) return;
+    const match = window.mediaRank.bestMatch(video, tabMedia);
+    // On the sites yt-dlp handles, the video pointed at is the one its format box is about.
+    picked = match ? { id: match.m.id, sure: match.sure } : { id: null, ytdlp: isProbeableSite(act.url) };
+    renderMedia();
+    renderProbe();
+    const box = $('mediaList').querySelector('.item-box.picked');
+    if (box) box.scrollIntoView({ block: 'nearest' });
   }
 
   // Progress updates arrive every second while recording. Rebuild the list only when its shape
@@ -823,6 +940,7 @@
     }
   };
   $('dlScanBtn').onclick = () => scanActiveFormats(true);
+  $('dlPickBtn').onclick = () => pickOnPage().catch(showMediaErr);
   $('dlYtdlpBtn').onclick = () => {
     showMediaErr('');
     const act = activeTab();
@@ -1191,7 +1309,17 @@
     const prevUrl = activeTab() && activeTab().url;
     const prevHome = browserState && browserState.homeConnected;
     const prevTp = browserState && browserState.tabpaladinConnected;
+    const wasOpen = browserState && browserState.sidebarOpen;
     browserState = evt.payload;
+    const moved = prevTabId !== (activeTab() && activeTab().id) || prevUrl !== (activeTab() && activeTab().url);
+    if (moved) {
+      // Another page: what was on screen and what was picked there no longer apply.
+      picked = null;
+      pageVideos = [];
+      adsOpen = false;
+    } else if (!wasOpen && browserState.sidebarOpen && currentPanel === 'media' && !picking) {
+      followPage();
+    }
     if (browserConfig && browserState && browserState.mode) {
       browserConfig.mode = browserState.mode;
     }

@@ -21,7 +21,7 @@ Save a group of tabs as a workflow, close it, and open it later with the same ta
 
 ## Video downloader
 
-The media button counts the videos on the page. Pick the best quality or only the sound, and follow the download in the side panel.
+The media button counts the videos on the page. Pick the best quality or only the sound, and follow the download in the side panel. Not sure which entry is the one you want? Press **Pick on page** and click the video. The video on screen is listed first, and likely ads are folded away.
 
 <a href="https://cdn.jsdelivr.net/gh/AlexBelguim/vesper@v0.1.0/docs/video-downloader.mp4"><img src="docs/video-downloader.webp" width="100%" alt="Choosing a quality in the side panel, downloading a film and playing it"></a>
 

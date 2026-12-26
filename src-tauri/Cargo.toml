@@ -1,6 +1,6 @@
 [package]
 name = "vesper"
-version = "0.3.1"
+version = "0.4.0"
 description = "Vesper — fast desktop browser with native libmpv/HDR playback, adblock-rust, Bitwarden vault, and media downloader"
 authors = ["Vesper"]
 license = "GPL-3.0-only"

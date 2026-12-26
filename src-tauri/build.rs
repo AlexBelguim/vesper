@@ -5,6 +5,8 @@ fn main() {
             "update_install",
             "update_info",
             "update_show",
+            "scan_page_videos",
+            "pick_page_video",
             "get_browser_state",
             "get_browser_config",
             "set_browser_config",

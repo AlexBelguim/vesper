@@ -1,6 +1,6 @@
 {
   "name": "vesper-browser",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "private": true,
   "license": "GPL-3.0-only",
   "description": "Vesper — fast Tauri v2 desktop browser with adblock-rust, media sniffer, Bitwarden vault, native libmpv auto-HDR, and optional Home/TabPaladin integrations",

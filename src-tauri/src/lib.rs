@@ -19,6 +19,7 @@ use tokio::sync::mpsc;
 
 mod adblock_engine;
 mod updater;
+mod page_video;
 mod bitwarden;
 mod config;
 mod file_downloads;
@@ -1667,6 +1668,7 @@ fn spawn_tab_webview(
         .initialization_script(TP_CONTENT_SCRIPTS_JS)
         .initialization_script(link_skips_js(&app))
         .initialization_script_for_all_frames(VESPER_MEDIA_JS)
+        .initialization_script_for_all_frames(page_video::init_script())
         // Ctrl+scroll and Ctrl +/- zoom the page, each tab (and pane) by itself.
         .zoom_hotkeys_enabled(true)
         .on_document_title_changed(move |_wv, title| {
@@ -4907,6 +4909,7 @@ async fn detach_tab_to_window(
         .initialization_script(TP_CONTENT_SCRIPTS_JS)
         .initialization_script(link_skips_js(&app))
         .initialization_script_for_all_frames(VESPER_MEDIA_JS)
+        .initialization_script_for_all_frames(page_video::init_script())
         // Ctrl+scroll and Ctrl +/- zoom the page, each tab (and pane) by itself.
         .zoom_hotkeys_enabled(true)
         .on_document_title_changed(move |_wv, title| {
@@ -7333,7 +7336,7 @@ pub fn run() {
                             let tid = tab_id.clone();
                             tauri::async_runtime::spawn(async move {
                                 let probe = probe_hls_playlist(&murl, &headers).await;
-                                if probe.is_master || probe.is_live {
+                                if probe.is_master || probe.is_live || probe.duration_secs.is_some() {
                                     let st = app_var.state::<AppState>();
                                     st.media.set_hls_probe(&mid, probe);
                                     emit_media(&app_var, &tid);
@@ -7519,6 +7522,8 @@ pub fn run() {
             updater::update_install,
             updater::update_info,
             updater::update_show,
+            page_video::scan_page_videos,
+            page_video::pick_page_video,
             get_browser_state,
             get_browser_config,
             set_browser_config,

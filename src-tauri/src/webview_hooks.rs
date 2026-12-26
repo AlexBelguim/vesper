@@ -79,7 +79,7 @@ mod imp {
         Some(String::from_utf8_lossy(&out).into_owned())
     }
 
-    fn enrich_browser_headers(headers: &mut HashMap<String, String>, page_url: &str) {
+    pub fn enrich_browser_headers(headers: &mut HashMap<String, String>, page_url: &str) {
         if !headers.keys().any(|k| k.eq_ignore_ascii_case("user-agent")) {
             headers.insert("User-Agent".to_string(), DEFAULT_BROWSER_UA.to_string());
         }
@@ -534,6 +534,7 @@ mod imp {
                                         size_bytes,
                                         headers: hdr_cb.clone(),
                                         manifest_body,
+                                        by_hand: false,
                                     });
                                     Ok(())
                                 }),
@@ -548,6 +549,7 @@ mod imp {
                                     size_bytes,
                                     headers: req_headers,
                                     manifest_body: None,
+                                    by_hand: false,
                                 });
                             }
                         } else {
@@ -560,6 +562,7 @@ mod imp {
                                 size_bytes,
                                 headers: req_headers,
                                 manifest_body: None,
+                                by_hand: false,
                             });
                         }
                     }
@@ -761,6 +764,22 @@ mod imp {
         fn SetWindowPos(hwnd: *mut core::ffi::c_void, after: *mut core::ffi::c_void, x: i32, y: i32, cx: i32, cy: i32, flags: u32) -> i32;
     }
 
+    /// Run a script in the tab's top frame and hand back its value as JSON.
+    pub fn eval_json(webview: &tauri::Webview, js: String) -> tokio::sync::oneshot::Receiver<String> {
+        let (tx, rx) = tokio::sync::oneshot::channel();
+        let _ = webview.with_webview(move |wv| unsafe {
+            let Ok(core) = wv.controller().CoreWebView2() else {
+                return;
+            };
+            let handler = ExecuteScriptCompletedHandler::create(Box::new(move |_err, result: String| {
+                let _ = tx.send(result);
+                Ok(())
+            }));
+            let _ = core.ExecuteScript(&HSTRING::from(js), &handler);
+        });
+        rx
+    }
+
     /// Put this view above its sibling views (the floating sidebar).
     pub fn raise_webview(webview: &tauri::Webview) {
         let _ = webview.with_webview(move |wv| unsafe {
@@ -840,6 +859,12 @@ mod imp {
 
     pub fn raise_webview(_webview: &tauri::Webview) {}
 
+    pub fn enrich_browser_headers(_headers: &mut std::collections::HashMap<String, String>, _page_url: &str) {}
+
+    pub fn eval_json(_webview: &tauri::Webview, _js: String) -> tokio::sync::oneshot::Receiver<String> {
+        tokio::sync::oneshot::channel().1
+    }
+
     pub fn set_mobile(_webview: &tauri::Webview, _on: bool, _reload: bool) {}
 
     pub fn attach_tab_webview_hooks(
@@ -863,5 +888,5 @@ mod imp {
 }
 
 pub use imp::{
-    attach_tab_webview_hooks, list_extensions, load_unpacked_extension, raise_webview, set_media_hold, set_mobile, set_webview_transparent,
+    attach_tab_webview_hooks, enrich_browser_headers, eval_json, list_extensions, load_unpacked_extension, raise_webview, set_media_hold, set_mobile, set_webview_transparent,
 };

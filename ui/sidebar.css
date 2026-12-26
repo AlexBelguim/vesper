@@ -200,6 +200,37 @@ html, body {
   gap: 5px;
 }
 
+.btn-pick {
+  width: 100%;
+}
+
+.item-box.picked {
+  border-color: #38bdf8;
+  box-shadow: 0 0 0 1px #38bdf8, 0 0 14px rgba(56, 189, 248, 0.25);
+  background: rgba(56, 189, 248, 0.09);
+}
+
+.pick-note {
+  margin: 0;
+  font-size: 11.5px;
+  color: #bae6fd;
+}
+
+.ads-toggle {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.ads-toggle:hover {
+  color: var(--text);
+}
+
 .item-title {
   font-weight: 600;
   font-size: 12.5px;

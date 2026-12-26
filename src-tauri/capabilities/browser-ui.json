@@ -19,6 +19,8 @@
     "allow-update-install",
     "allow-update-info",
     "allow-update-show",
+    "allow-scan-page-videos",
+    "allow-pick-page-video",
     "allow-get-browser-state",
     "allow-get-service-icons",
     "allow-set-group-layout",
